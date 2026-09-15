@@ -140,7 +140,7 @@
     <!--<node pkg="ioniq5_d2x_can_pub" exec="can_receiver_node" name="can_receiver" output="screen"/>-->
     <node pkg="ioniq5_can_pub" exec="can_receiver_node" name="can_receiver" output="screen"/>
     <!-- QT ROS2 Interface Node -->
-    <node pkg="qt_ros2_interface" exec="qt_ros2_node" name="qt_ros2_interface" output="screen"/>
+    <!-- <node pkg="qt_ros2_interface" exec="qt_ros2_node" name="qt_ros2_interface" output="screen"/> -->
     <!-- Control Command Converter Node  -->
     <node pkg="control_cmd_converter" exec="control_cmd_converter" name="control_cmd_converter" output="screen"/>
     <!-- CAN Publisher Node -->

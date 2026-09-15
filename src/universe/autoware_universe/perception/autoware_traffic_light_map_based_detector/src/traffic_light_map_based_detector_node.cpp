@@ -555,7 +555,7 @@ void MapBasedDetector::getVisibleTrafficLights(
     // If under any tf the tl is visible, keep it
     for (const auto & tf_map2camera : tf_map2camera_vec) {
       if (!isInDistanceRange(tl_center, tf_map2camera.getOrigin(), config_.max_detection_range)) {
-        std::cout<<"Range continue"<<std::endl;
+        //std::cout<<"Range continue"<<std::endl;
         continue;
       }
 
@@ -570,7 +570,7 @@ void MapBasedDetector::getVisibleTrafficLights(
       double camera_yaw = std::atan2(camera_z_dir.y(), camera_z_dir.x());
       camera_yaw = autoware::universe_utils::normalizeRadian(camera_yaw);
       if (!isInAngleRange(tl_yaw, camera_yaw, max_angle_range)) {
-        std::cout<<"Range continue"<<std::endl;
+        //std::cout<<"Angle continue"<<std::endl;
         continue;
       }
 
@@ -582,7 +582,7 @@ void MapBasedDetector::getVisibleTrafficLights(
       if (
         !isInImageFrame(pinhole_camera_model, tf_camera2tltl) &&
         !isInImageFrame(pinhole_camera_model, tf_camera2tlbr)) {
-          std::cout<<"Frame continue"<<std::endl;
+          //std::cout<<"Frame continue"<<std::endl;
         continue;
       }
       visible_traffic_lights.push_back(traffic_light);

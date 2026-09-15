@@ -24,6 +24,7 @@ def generate_launch_description():
         executable='traffic_light_yolo_detector',
         name='traffic_light_yolo_detector',
         output='screen',
+        prefix=["nice -n 15 "], # Lower priority so Autoware processes get CPU first
         parameters=[{
             'model_path': LaunchConfiguration('model_path'),
             'osm_map_path': LaunchConfiguration('osm_map_path')

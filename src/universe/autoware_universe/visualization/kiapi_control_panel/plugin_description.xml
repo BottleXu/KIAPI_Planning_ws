@@ -1,0 +1,9 @@
+<library path="kiapi_control_panel">
+  <class name="kiapi_control_panel/ControlPanel"
+         type="kiapi_control_panel::ControlPanel"
+         base_class_type="rviz_common::Panel">
+    <description>
+      A panel for KIAPI Control interface.
+    </description>
+  </class>
+</library>

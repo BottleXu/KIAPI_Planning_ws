@@ -53,6 +53,10 @@ class TrafficLightYoloDetector(Node):
         
         self.get_logger().info("Traffic Light YOLO Detector (Highest Confidence Global Mode) Initialized.")
 
+        # 6. Performance tuning: Throttle processing rate
+        self.frame_count = 0
+        self.process_every_n_frames = 3  # Process 1 out of every 3 frames (reduces load by 66%)
+
     def load_lanelet_map(self, map_path):
         self.get_logger().info(f"Loading Lanelet2 Map from {map_path}...")
         try:
@@ -71,6 +75,11 @@ class TrafficLightYoloDetector(Node):
             self.get_logger().error(f"Failed to load map: {e}")
 
     def sync_callback(self, img_msg, roi_msg):
+        # Frame Skipping to save CPU/GPU resources
+        self.frame_count += 1
+        if self.frame_count % self.process_every_n_frames != 0:
+            return
+
         cv_img = self.bridge.imgmsg_to_cv2(img_msg, desired_encoding="bgr8")
         results = self.model.track(source=cv_img, tracker='botsort.yaml', verbose=False)
         
@@ -87,11 +96,13 @@ class TrafficLightYoloDetector(Node):
                 conf = float(box.conf[0])
                 cls = int(box.cls[0])
 
-                # 디버깅: 인식된 모든 YOLO 박스는 화면에 얇은 선으로 일단 표시
+                # 디버깅: 인식된 모든 YOLO 박스는 화면에 표시 (0.5 이하인 결과도 확인 가능하도록)
                 color = self.get_color_for_class(cls)
                 cv2.rectangle(cv_img, (x1, y1), (x2, y2), color, 1)
+                cv2.putText(cv_img, f"{conf:.2f}", (x1, max(0, y1 - 5)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 1)
 
-                if conf > highest_conf:
+                # Confidence가 0.5를 초과하는 경우에만 Publish 대상으로 고려
+                if conf > 0.5 and conf > highest_conf:
                     highest_conf = conf
                     best_yolo_box = {'bbox': (x1, y1, x2, y2), 'conf': conf, 'cls': cls}
 

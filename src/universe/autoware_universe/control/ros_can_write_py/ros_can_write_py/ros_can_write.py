@@ -1,5 +1,6 @@
 import cantools
 import can
+import time
 import rclpy
 from rclpy.node import Node
 from my_custom_msgs.msg import ControlMessage1, ControlMessage2
@@ -44,8 +45,8 @@ class CanPublisher(Node):
             10
         )
 
-        # 10ms마다 CAN 메시지를 보내는 주기 설정
-        self.create_timer(0.01, self.timer_callback)  # 10ms 주기
+        # 20ms마다 CAN 메시지를 보내는 주기 설정 (50Hz)
+        self.create_timer(0.02, self.timer_callback)  # 20ms 주기 (50Hz)
 
     def control_message1_callback(self, msg: ControlMessage1):
         # ControlMessage1 메시지에서 데이터를 가져옵니다.
@@ -95,6 +96,9 @@ class CanPublisher(Node):
             #self.get_logger().info(f"Published CAN message for CONTROL_MSG_1 with ID: 0x{message1.frame_id:X}")
         else:
             self.get_logger().warn("Message 'CONTROL_MSG_1' not found in DBC")
+            
+        # 게이트웨이 수신 버퍼 오버플로우(프레임 드랍) 방지를 위한 짧은 딜레이 추가
+        time.sleep(0.002) # 2ms
 
         # DBC에서 CONTROL_MSG_2에 대한 메시지 처리
         message2 = self.dbc.get_message_by_name('CONTROL_MSG_2')  # DBC에서 메시지 이름을 사용
