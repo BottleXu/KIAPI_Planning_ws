@@ -5,6 +5,10 @@ import rclpy
 from rclpy.node import Node
 from my_custom_msgs.msg import ControlMessage1, ControlMessage2
 
+# [JY-추가] Autoware 방향지시등/비상등 메시지 (2026-10-01)
+# 원본 백업: ros_can_write.py.bak_20261001
+from autoware_vehicle_msgs.msg import TurnIndicatorsCommand, HazardLightsCommand
+
 #class can710():
 
 class CanPublisher(Node):
@@ -30,6 +34,10 @@ class CanPublisher(Node):
         self.alive_cnt = 0
         self.accel_override_switch = False  # Accel_override_Switch 추가
 
+        # [JY-추가] Autoware 방향지시등/비상등 상태 저장용 변수
+        self.autoware_turn_cmd = TurnIndicatorsCommand.NO_COMMAND
+        self.autoware_hazard_cmd = HazardLightsCommand.NO_COMMAND
+
         # ROS2 메시지를 구독하는 코드 추가
         self.create_subscription(
             ControlMessage1,
@@ -42,6 +50,20 @@ class CanPublisher(Node):
             ControlMessage2,
             'KIAPI/Control2/cmd_conv',
             self.control_message2_callback,
+            10
+        )
+
+        # [JY-추가] Autoware 방향지시등/비상등 토픽 구독
+        self.create_subscription(
+            TurnIndicatorsCommand,
+            '/control/command/turn_indicators_cmd',
+            self.turn_indicators_callback,
+            10
+        )
+        self.create_subscription(
+            HazardLightsCommand,
+            '/control/command/hazard_lights_cmd',
+            self.hazard_lights_callback,
             10
         )
 
@@ -67,9 +89,22 @@ class CanPublisher(Node):
         self.eps_cmd = msg.kiapi_eps_cmd
         self.acc_cmd = msg.kiapi_acc_cmd
 
+    # [JY-추가] Autoware 방향지시등/비상등 콜백
+    def turn_indicators_callback(self, msg: TurnIndicatorsCommand):
+        self.autoware_turn_cmd = msg.command
+
+    def hazard_lights_callback(self, msg: HazardLightsCommand):
+        self.autoware_hazard_cmd = msg.command
+
     def timer_callback(self):
         # Alive_Cnt 값을 0부터 255까지 1씩 증가시키고, 255가 되면 0으로 초기화
         self.alive_cnt = (self.alive_cnt + 1) % 256  # Alive_Cnt 값이 255에 도달하면 0으로 되돌림
+
+        # [JY-추가] CAN 기록 직전에 Autoware 방향지시등/비상등 값으로 덮어쓰기
+        # 기존 KIAPI/Control1의 다른 값(eps_en, scc_en 등)은 그대로 유지됨
+        self.turn_sig_l = (self.autoware_turn_cmd == TurnIndicatorsCommand.ENABLE_LEFT)
+        self.turn_sig_r = (self.autoware_turn_cmd == TurnIndicatorsCommand.ENABLE_RIGHT)
+        self.turn_sig_hazard = (self.autoware_hazard_cmd == HazardLightsCommand.ENABLE)
 
         # DBC에서 해당 메시지 찾기
         message1 = self.dbc.get_message_by_name('CONTROL_MSG_1')  # DBC에서 메시지 이름을 사용
