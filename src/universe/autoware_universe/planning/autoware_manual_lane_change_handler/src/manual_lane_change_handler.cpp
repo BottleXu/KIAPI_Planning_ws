@@ -34,6 +34,7 @@ namespace autoware::manual_lane_change_handler
 namespace
 {
 
+
 std::string direction_to_string(const DIRECTION direction)
 {
   return direction == DIRECTION::MANUAL_LEFT    ? std::string("left")
@@ -731,7 +732,6 @@ void ManualLaneChangeHandler::maybe_refresh_route_corridor_for_goal()
   req->reset = false;
   req->uuid = current_route_->uuid;
 
-
   corridor_refresh_in_flight_ = true;
   client_->async_send_request(
     req, [this](rclcpp::Client<SetPreferredPrimitive>::SharedFuture future) {
@@ -1097,7 +1097,8 @@ void ManualLaneChangeHandler::set_turn_preference(
 {
   const bool step_left = req->step_direction == SetTurnPreference::Request::STEP_LEFT;
   const bool step_right = req->step_direction == SetTurnPreference::Request::STEP_RIGHT;
-  if (!step_left && !step_right) {
+  const bool set_straight = req->step_direction == SetTurnPreference::Request::SET_STRAIGHT;
+  if (!step_left && !step_right && !set_straight) {
     res->status.success = false;
     res->status.message = "invalid step_direction";
     return;
@@ -1160,14 +1161,18 @@ void ManualLaneChangeHandler::set_turn_preference(
     return;
   }
 
-  size_t current_index = static_cast<size_t>(current_branch_kind_);
-  if (current_index >= branches.size() || !branches[current_index].available) {
-    current_index = static_cast<size_t>(BranchKind::Straight);
+  size_t next_index = static_cast<size_t>(BranchKind::Straight);
+  if (set_straight) {
+    // Absolute force: always select Straight when that exit exists.
+    next_index = static_cast<size_t>(BranchKind::Straight);
+  } else {
+    size_t current_index = static_cast<size_t>(current_branch_kind_);
+    if (current_index >= branches.size() || !branches[current_index].available) {
+      current_index = static_cast<size_t>(BranchKind::Straight);
+    }
+    next_index = step_left ? (current_index + branches.size() - 1) % branches.size()
+                           : (current_index + 1) % branches.size();
   }
-
-  const size_t next_index =
-    step_left ? (current_index + branches.size() - 1) % branches.size()
-              : (current_index + 1) % branches.size();
   const auto & next_branch = branches[next_index];
   if (!next_branch.available) {
     reject_keep_current("blocked");
@@ -1252,6 +1257,10 @@ void ManualLaneChangeHandler::set_turn_preference(
       if (!response->status.success) {
         RCLCPP_WARN(
           logger_, "Turn preference corridor update failed: %s", response->status.message.c_str());
+      } else {
+        // Route is updated only after this response; re-wake BPP so it replans on the new corridor
+        // (LEFT/RIGHT already does this in set_preferred_lane success callback).
+        request_behavior_planner_for_lane_change();
       }
     });
 

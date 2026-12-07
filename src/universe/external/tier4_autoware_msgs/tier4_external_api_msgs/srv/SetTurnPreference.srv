@@ -1,6 +1,7 @@
-# Relative step at the upcoming first intersection (circular branch selection).
+# Relative step or absolute force at the upcoming first intersection.
 uint8 STEP_LEFT = 0
 uint8 STEP_RIGHT = 1
+uint8 SET_STRAIGHT = 2
 
 uint8 step_direction
 ---

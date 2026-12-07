@@ -181,12 +181,15 @@ bool is_better(const Candidate & a, const Candidate & b, const bool prefer_branc
   if (prefer_branch && a.matches_preferred_branch != b.matches_preferred_branch) {
     return a.matches_preferred_branch;
   }
+  // When a first-intersection direction is requested, keep later intersections Straight:
+  // minimize extra_turns before route_overlap so an old route bend past the first junction
+  // cannot override the "nearest only" preference.
   if (prefer_branch) {
     return std::make_tuple(
-             -static_cast<int64_t>(a.route_overlap), a.extra_turns, a.lane_changes,
+             a.extra_turns, -static_cast<int64_t>(a.route_overlap), a.lane_changes,
              a.heading_change) <
            std::make_tuple(
-             -static_cast<int64_t>(b.route_overlap), b.extra_turns, b.lane_changes,
+             b.extra_turns, -static_cast<int64_t>(b.route_overlap), b.lane_changes,
              b.heading_change);
   }
   return std::make_tuple(
@@ -224,6 +227,13 @@ std::optional<Candidate> find_best_candidate(
     auto candidate = evaluate(
       route_handler, lanelets, ego_offset, route_lanelet_ids, params.forward_length,
       preferred_exit);
+    // Prefer a path that hits the nearest preferred exit and then stays Straight when one exists.
+    if (
+      prefer_branch && best && best->matches_preferred_branch && best->extra_turns == 0 &&
+      candidate.matches_preferred_branch && candidate.extra_turns > 0 &&
+      best->reached == candidate.reached) {
+      continue;
+    }
     if (!best || is_better(candidate, *best, prefer_branch)) {
       best = std::move(candidate);
     }

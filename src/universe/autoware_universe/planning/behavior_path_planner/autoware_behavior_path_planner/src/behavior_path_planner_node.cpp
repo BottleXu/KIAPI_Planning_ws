@@ -22,6 +22,7 @@
 #include <autoware_internal_debug_msgs/msg/string_stamped.hpp>
 #include <tier4_planning_msgs/msg/path_change_module_id.hpp>
 
+#include <chrono>
 #include <memory>
 #include <optional>
 #include <string>
@@ -431,6 +432,9 @@ void BehaviorPathPlannerNode::run()
         get_logger(), "Preferred primitives updated on same uuid route. Resetting modules.");
       planner_manager_->reset();
       planner_manager_->resetCurrentRouteLanelet(planner_data_);
+      // Drop the previous path so getPath() cannot keep republishing the old geometry after a
+      // turn/preferred change (empty module output used to fall back to prev_output_path).
+      planner_data_->prev_output_path = std::make_shared<PathWithLaneId>();
     }
     prev_preferred_lane_ids_ = std::move(current_preferred_lane_ids);
   }

@@ -20,8 +20,10 @@ RouteControlPanel::RouteControlPanel(QWidget * parent) : rviz_common::Panel(pare
 
   auto * turn_row = new QHBoxLayout;
   turn_left_button_ = new QPushButton("Turn ←");
+  turn_straight_button_ = new QPushButton("Straight");
   turn_right_button_ = new QPushButton("Turn →");
   turn_row->addWidget(turn_left_button_);
+  turn_row->addWidget(turn_straight_button_);
   turn_row->addWidget(turn_right_button_);
   root->addLayout(turn_row);
 
@@ -45,6 +47,9 @@ RouteControlPanel::RouteControlPanel(QWidget * parent) : rviz_common::Panel(pare
 
   connect(turn_left_button_, &QPushButton::clicked, this, [this]() {
     send_turn_step(SetTurnPreference::Request::STEP_LEFT);
+  });
+  connect(turn_straight_button_, &QPushButton::clicked, this, [this]() {
+    send_turn_step(SetTurnPreference::Request::SET_STRAIGHT);
   });
   connect(turn_right_button_, &QPushButton::clicked, this, [this]() {
     send_turn_step(SetTurnPreference::Request::STEP_RIGHT);
@@ -77,17 +82,17 @@ void RouteControlPanel::send_turn_step(uint8_t step_direction)
   turn_client_->async_send_request(
     request, [step_direction](rclcpp::Client<SetTurnPreference>::SharedFuture response) {
       const auto & res = response.get()->status;
+      const char * label =
+        step_direction == SetTurnPreference::Request::STEP_LEFT     ? "LEFT"
+        : step_direction == SetTurnPreference::Request::STEP_RIGHT  ? "RIGHT"
+        : step_direction == SetTurnPreference::Request::SET_STRAIGHT ? "STRAIGHT"
+                                                                    : "UNKNOWN";
       if (!res.success) {
         qWarning(
-          "RouteControlPanel: turn step %s -> blocked/failed: %s",
-          step_direction == SetTurnPreference::Request::STEP_LEFT ? "LEFT" : "RIGHT",
-          res.message.c_str());
+          "RouteControlPanel: turn step %s -> blocked/failed: %s", label, res.message.c_str());
         return;
       }
-      qInfo(
-        "RouteControlPanel: turn step %s -> %s",
-        step_direction == SetTurnPreference::Request::STEP_LEFT ? "LEFT" : "RIGHT",
-        res.message.c_str());
+      qInfo("RouteControlPanel: turn step %s -> %s", label, res.message.c_str());
     });
 }
 

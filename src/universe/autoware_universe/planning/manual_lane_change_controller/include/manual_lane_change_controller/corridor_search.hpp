@@ -63,8 +63,9 @@ std::vector<IntersectionBranch> list_first_intersection_branches(
 const char * branch_kind_to_string(BranchKind kind);
 
 /// Search a corridor of `params.forward_length` ahead of `ego_pose`, starting at `start`.
-/// Ranking: reaches length, preferred first-intersection branch (if set), route overlap, fewer
-/// turns, fewer lane changes, smaller heading change.
+/// Ranking: reaches length, preferred first-intersection branch (if set), fewer extra turns
+/// after that junction (later intersections stay Straight), route overlap, fewer lane changes,
+/// smaller heading change.
 std::vector<CorridorStep> search_corridor(
   const autoware::route_handler::RouteHandler & route_handler, const lanelet::ConstLanelet & start,
   const geometry_msgs::msg::Pose & ego_pose, const std::unordered_set<int64_t> & route_lanelet_ids,

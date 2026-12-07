@@ -28,6 +28,7 @@ private:
   void send_lane_change_request(uint8_t direction);
 
   QPushButton * turn_left_button_;
+  QPushButton * turn_straight_button_;
   QPushButton * turn_right_button_;
   QPushButton * lane_left_button_;
   QPushButton * lane_auto_button_;
