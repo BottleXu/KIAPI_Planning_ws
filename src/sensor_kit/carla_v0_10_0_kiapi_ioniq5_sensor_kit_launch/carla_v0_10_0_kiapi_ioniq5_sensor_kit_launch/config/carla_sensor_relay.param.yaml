@@ -1,0 +1,7 @@
+# carla_simple_bridge publishes ego_vehicle -> ego_vehicle/* on /tf_static, which would give the URDF sensor links
+# a second parent. The relayed messages are therefore restamped with the link names of the real ioniq5 sensor kit.
+/**:
+  ros__parameters:
+    imu_frame_id: imu_link
+    gnss_frame_id: gps_link
+    camera_frame_id: camera_optical_link

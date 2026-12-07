@@ -1,0 +1,43 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Parameters for Planner Selector Node",
+  "type": "object",
+  "definitions": {
+    "autoware_planner_selector": {
+      "type": "object",
+      "properties": {
+        "update_rate": {
+          "type": "number",
+          "description": "Timer update rate [Hz]",
+          "default": "10.0",
+          "minimum": 0.0
+        },
+        "default_planner": {
+          "type": "string",
+          "description": "Initial planner selection: behavior or diffusion",
+          "default": "behavior",
+          "enum": ["behavior", "diffusion"]
+        },
+        "max_trajectory_age_sec": {
+          "type": "number",
+          "description": "Maximum age of cached trajectory before it is considered stale [s]",
+          "default": "1.0",
+          "minimum": 0.0
+        }
+      },
+      "required": ["update_rate", "default_planner", "max_trajectory_age_sec"]
+    }
+  },
+  "properties": {
+    "/**": {
+      "type": "object",
+      "properties": {
+        "ros__parameters": {
+          "$ref": "#/definitions/autoware_planner_selector"
+        }
+      },
+      "required": ["ros__parameters"]
+    }
+  },
+  "required": ["/**"]
+}

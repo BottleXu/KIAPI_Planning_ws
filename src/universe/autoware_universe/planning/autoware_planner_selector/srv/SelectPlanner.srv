@@ -1,0 +1,5 @@
+string planner   # "behavior" | "diffusion"
+---
+bool success
+string message
+string current_planner

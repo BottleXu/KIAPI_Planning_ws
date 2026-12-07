@@ -1,0 +1,29 @@
+sensor_kit_base_link:
+  camera_link:
+    x: 1.2
+    y: 0.0
+    z: 1.5
+    roll: 0.0
+    pitch: 0.0
+    yaw: 0.0 
+  velodyne_top_base_link:
+    x: 1.2
+    y: 0.0
+    z: 2.0
+    roll: 0.0
+    pitch: 0.0
+    yaw: 0.0
+  gps:
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    roll: 0.0
+    pitch: 0.0
+    yaw: 0.0
+  imu_link:
+    x: 0.0
+    y: 0.0
+    z: 0.8
+    roll: 0.0
+    pitch: 0.0
+    yaw: -1.5533467 #0.0174533rad = 1deg, 1.5708

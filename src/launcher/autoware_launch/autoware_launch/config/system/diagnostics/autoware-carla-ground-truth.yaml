@@ -1,0 +1,194 @@
+# CARLA with ground truth localization (KIAPI_carla.launch.xml localization_mode:=ground_truth)
+# Standalone copy of autoware-main.yaml so that the real-vehicle graph is not affected.
+#
+# ndt_scan_matcher, ekf_localizer and localization_error_monitor are not launched in this mode,
+# so their diagnostics would stay STALE and block the autonomous mode.
+# Only the /autoware/localization group is removed: removing its diag leaves crashes the aggregator.
+# The leaves stay in the graph without any parent and do not affect the mode availability.
+#
+# /adapi/mrm_request/delegate and /autoware/planning/routing/state are published every 1.0 s
+# (diagnostic_updater default) and the default timeout is also 1.0 s. With the stepped CARLA /clock
+# they go STALE for one aggregator cycle almost every period, which makes the current operation mode
+# unavailable and toggles the MRM state. planning.yaml is inlined below to extend that timeout.
+
+files:
+  - { path: $(dirname)/control.yaml }
+  - { path: $(dirname)/localization.yaml }
+  - { path: $(dirname)/map.yaml }
+  - { path: $(dirname)/perception.yaml }
+  - { path: $(dirname)/system.yaml }
+  - { path: $(dirname)/vehicle.yaml }
+
+units:
+  - path: /autoware/modes/local
+    type: and
+    list:
+      - { type: link, link: /autoware/vehicle }
+      - { type: link, link: /autoware/system }
+      - { type: link, link: /autoware/control/local }
+      - { type: link, link: /adapi/mrm_request/delegate }
+
+  - path: /autoware/modes/remote
+    type: and
+    list:
+      - { type: link, link: /autoware/vehicle }
+      - { type: link, link: /autoware/system }
+      - { type: link, link: /autoware/control/remote }
+      - { type: link, link: /adapi/mrm_request/delegate }
+
+  - path: /autoware/modes/stop
+    type: and
+    list:
+      - { type: link, link: /adapi/mrm_request/delegate }
+
+  - path: /autoware/modes/autonomous
+    type: and
+    list:
+      - { type: link, link: /autoware/map }
+      - { type: link, link: /autoware/localization }
+      - { type: link, link: /autoware/planning }
+      - { type: link, link: /autoware/perception }
+      - { type: link, link: /autoware/control }
+      - { type: link, link: /autoware/vehicle }
+      - { type: link, link: /autoware/system }
+      - { type: link, link: /adapi/mrm_request/delegate }
+
+  - path: /autoware/modes/pull_over
+    type: and
+    list:
+      - { type: link, link: /autoware/map }
+      - { type: link, link: /autoware/localization }
+      - { type: link, link: /autoware/planning }
+      - { type: link, link: /autoware/perception }
+      - { type: link, link: /autoware/control }
+      - { type: link, link: /autoware/vehicle }
+      - { type: link, link: /autoware/system }
+
+  - path: /autoware/modes/comfortable_stop
+    type: and
+    list:
+      - { type: link, link: /autoware/map }
+      - { type: link, link: /autoware/localization }
+      - { type: link, link: /autoware/planning }
+      - { type: link, link: /autoware/perception }
+      - { type: link, link: /autoware/control }
+      - { type: link, link: /autoware/vehicle }
+      - { type: link, link: /autoware/system }
+
+  - path: /autoware/modes/emergency_stop
+    type: and
+    list:
+      - { type: link, link: /autoware/vehicle }
+      - { type: link, link: /autoware/system }
+
+  - path: /autoware/debug/tools
+    type: and
+    list:
+      - { type: link, link: /autoware/system/service_log_checker }
+
+  - path: /adapi/mrm_request/delegate
+    type: diag
+    node: /adapi/node/mrm_request
+    name: delegate
+    timeout: 3.0
+
+  # planning.yaml
+  - path: /autoware/planning
+    type: and
+    list:
+      - type: link
+        link: /autoware/planning/routing/state
+      - type: and
+        list:
+          - { type: link, link: /autoware/planning/topic_rate_check/route }
+          - { type: link, link: /autoware/planning/topic_rate_check/trajectory }
+          - { type: link, link: /autoware/planning/trajectory_validation }
+
+  - path: /autoware/planning/trajectory_validation
+    type: and
+    list:
+      - { type: link, link: /autoware/planning/trajectory_validation/finite }
+      - { type: link, link: /autoware/planning/trajectory_validation/interval }
+      - { type: link, link: /autoware/planning/trajectory_validation/curvature }
+      - { type: link, link: /autoware/planning/trajectory_validation/angle }
+      - { type: link, link: /autoware/planning/trajectory_validation/lateral_acceleration }
+      - { type: link, link: /autoware/planning/trajectory_validation/acceleration }
+      - { type: link, link: /autoware/planning/trajectory_validation/deceleration }
+      - { type: link, link: /autoware/planning/trajectory_validation/steering }
+      - { type: link, link: /autoware/planning/trajectory_validation/steering_rate }
+      - { type: link, link: /autoware/planning/trajectory_validation/velocity_deviation }
+      - { type: link, link: /autoware/planning/trajectory_validation/trajectory_shift }
+
+  - path: /autoware/planning/routing/state
+    type: diag
+    node: /adapi/node/routing
+    name: state
+    timeout: 3.0
+
+  - path: /autoware/planning/topic_rate_check/route
+    type: diag
+    node: topic_state_monitor_mission_planning_route
+    name: planning_topic_status
+
+  - path: /autoware/planning/topic_rate_check/trajectory
+    type: diag
+    node: topic_state_monitor_scenario_planning_trajectory
+    name: planning_topic_status
+
+  - path: /autoware/planning/trajectory_validation/finite
+    type: diag
+    node: planning_validator
+    name: trajectory_validation_finite
+
+  - path: /autoware/planning/trajectory_validation/interval
+    type: diag
+    node: planning_validator
+    name: trajectory_validation_interval
+
+  - path: /autoware/planning/trajectory_validation/curvature
+    type: diag
+    node: planning_validator
+    name: trajectory_validation_curvature
+
+  - path: /autoware/planning/trajectory_validation/angle
+    type: diag
+    node: planning_validator
+    name: trajectory_validation_relative_angle
+
+  - path: /autoware/planning/trajectory_validation/lateral_acceleration
+    type: diag
+    node: planning_validator
+    name: trajectory_validation_lateral_acceleration
+
+  - path: /autoware/planning/trajectory_validation/acceleration
+    type: diag
+    node: planning_validator
+    name: trajectory_validation_acceleration
+
+  - path: /autoware/planning/trajectory_validation/deceleration
+    type: diag
+    node: planning_validator
+    name: trajectory_validation_deceleration
+
+  - path: /autoware/planning/trajectory_validation/steering
+    type: diag
+    node: planning_validator
+    name: trajectory_validation_steering
+
+  - path: /autoware/planning/trajectory_validation/steering_rate
+    type: diag
+    node: planning_validator
+    name: trajectory_validation_steering_rate
+
+  - path: /autoware/planning/trajectory_validation/velocity_deviation
+    type: diag
+    node: planning_validator
+    name: trajectory_validation_velocity_deviation
+
+  - path: /autoware/planning/trajectory_validation/trajectory_shift
+    type: diag
+    node: planning_validator
+    name: trajectory_validation_trajectory_shift
+
+edits:
+  - { type: remove, path: /autoware/localization }

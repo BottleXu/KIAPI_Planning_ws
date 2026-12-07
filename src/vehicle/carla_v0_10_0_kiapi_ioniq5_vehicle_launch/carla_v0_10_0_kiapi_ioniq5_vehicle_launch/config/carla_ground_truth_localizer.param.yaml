@@ -1,0 +1,14 @@
+/**:
+  ros__parameters:
+    map_frame: map
+    base_link_frame: base_link
+    # base_link (rear axle center) expressed in the CARLA vehicle frame (ROS axes).
+    # Measured offset from the ego_vehicle TF origin to the rear axle of vehicle.kiapi.ioniq5 (not -wheel_base / 2).
+    base_link_offset_x: -1.484
+    base_link_offset_y: 0.0
+    base_link_offset_z: 0.0
+    # nav_msgs/Odometry twist is expected in child_frame_id; set true if the bridge publishes it in the map frame.
+    twist_in_map_frame: false
+    publish_tf: true
+    pose_covariance_xy: 0.0001
+    pose_covariance_yaw: 0.0001

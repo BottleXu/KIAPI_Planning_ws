@@ -1,0 +1,22 @@
+# Real KIAPI ioniq5 dimensions (KIAPI_ioniq5 sample_vehicle_description), used with vehicle.kiapi.ioniq5 in CARLA 0.10.0.
+# Only max_steer_angle differs from the real vehicle (0.7 rad), see below.
+#
+# vehicle.kiapi.ioniq5 measured by carla_vehicle_info_010 (wheel_base 3.00 / wheel_tread 1.637 given):
+#   bounding box length 4.678 m, width 2.171 m (with mirrors), height 2.400 m, wheel_radius 0.376 m, mass 1900 kg
+#   CARLA actor origin -> rear axle: x = -1.484 m; base_link offset of the ego_vehicle TF
+#   physics max_steer_angle 32 deg; steering_curve reported by the Python API is not applied
+#   front wheel angle ~= 26 deg * steer^2:
+#     6.5 km/h: steer 0.25 -> 1.6 deg, 0.50 -> 6.4 deg, 0.75 -> 14.5 deg, 1.00 -> 27.0 deg
+#     11 km/h: 0.50 -> 6.1 deg, 0.75 -> 14.0 deg, 1.00 -> 26.0 deg; 16.5 km/h: 0.35 -> 2.9 deg, 0.50 -> 5.9 deg
+/**:
+  ros__parameters:
+    wheel_radius: 0.216 #ioniq5(235/55R)
+    wheel_width: 0.235 #ioniq5(235/55R)
+    wheel_base: 3.00 # between front wheel center and rear wheel center (ioniq5)
+    wheel_tread: 1.637 # between left wheel center and right wheel center (ioniq5)
+    front_overhang: 0.845 # between front wheel center and vehicle front (ioniq5)
+    rear_overhang: 0.790 # between rear wheel center and vehicle rear (ioniq5)
+    left_overhang: 0.126 # between left wheel center and vehicle left (ioniq5)
+    right_overhang: 0.126 # between right wheel center and vehicle right (ioniq5)
+    vehicle_height: 1.65 #(ioniq5)
+    max_steer_angle: 0.454 # [rad] 26 deg = steering model at CARLA steer 1.0 (measured 27.0 deg); real ioniq5: 0.7

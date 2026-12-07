@@ -1,0 +1,8 @@
+<library path="autoware_planner_selector_rviz_plugin">
+  <class
+    name="autoware_planner_selector_rviz_plugin/PlannerSelectorPanel"
+    type="autoware_planner_selector_rviz_plugin::PlannerSelectorPanel"
+    base_class_type="rviz_common::Panel">
+    <description>Planner Selector: switch between behavior and diffusion planners</description>
+  </class>
+</library>

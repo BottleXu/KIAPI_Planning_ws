@@ -1,0 +1,17 @@
+/**:
+  ros__parameters:
+    check_reroute_availability: false
+    # Request the behavior planner from the planner selector on LEFT/RIGHT/AUTO (dual planner only).
+    force_behavior_planner_on_lane_change: false
+    select_planner_service: /planning/planner_selector/select_planner
+    reroute_service: /planning/set_waypoint_route
+    corridor:
+      forward_length: 450.0 # [m] corridor search length from ego, also the near-goal distance
+      refresh_margin: 200.0 # [m] skip the proactive refresh while more corridor than this is left ahead
+      refresh_interval: 2.0 # [s] minimum interval between proactive refresh attempts
+      max_path_candidates: 256 # upper bound of the corridor search candidates
+    turn_return:
+      enable: true # return the preferred to the lane entering the turn lane; false rejects such requests
+      reject_when_next_is_turn: true # reject a shift when the segment after ego is a turn lane
+      min_distance_to_turn: 50.0 # [m] reject when ego is closer than this to the turn lane
+      min_return_length: 30.0 # [m] minimum length of the segments returned to the turn-entering lane

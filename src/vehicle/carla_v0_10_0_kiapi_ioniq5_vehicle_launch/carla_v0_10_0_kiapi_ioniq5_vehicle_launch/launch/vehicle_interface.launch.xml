@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<launch>
+  <arg name="vehicle_id" default="$(env VEHICLE_ID default)"/>
+  <!-- Passed by tier4_vehicle_launch but unused: this vehicle needs the CARLA-specific converter config below -->
+  <arg name="raw_vehicle_cmd_converter_param_path" default=""/>
+  <arg name="initial_engage_state" default="false"/>
+  <arg name="carla_ground_truth_localization" default="false" description="publish /localization/* from /carla/ego_vehicle/odometry"/>
+  <arg name="carla_topic_prefix" default="/carla/ego_vehicle"/>
+
+  <!-- Control command: Control -> ActuationCommand (throttle/brake/steer) -->
+  <include file="$(find-pkg-share autoware_raw_vehicle_cmd_converter)/launch/raw_vehicle_converter.launch.xml">
+    <arg name="config_file" value="$(find-pkg-share carla_v0_10_0_kiapi_ioniq5_vehicle_launch)/config/raw_vehicle_cmd_converter.param.yaml"/>
+  </include>
+
+  <!-- ActuationCommand <-> carla_msgs -->
+  <node pkg="carla_v0_10_0_kiapi_ioniq5_vehicle_launch" exec="carla_vehicle_interface" name="carla_vehicle_interface" output="screen">
+    <param from="$(find-pkg-share carla_v0_10_0_kiapi_ioniq5_vehicle_launch)/config/carla_vehicle_interface.param.yaml"/>
+    <remap from="~/output/carla_control" to="$(var carla_topic_prefix)/vehicle_control_cmd"/>
+    <remap from="~/input/carla_status" to="$(var carla_topic_prefix)/vehicle_status"/>
+    <remap from="~/input/carla_odometry" to="$(var carla_topic_prefix)/odometry"/>
+  </node>
+
+  <!-- Ground truth localization (launch Autoware with launch_localization:=false) -->
+  <group if="$(var carla_ground_truth_localization)">
+    <node pkg="carla_v0_10_0_kiapi_ioniq5_vehicle_launch" exec="carla_ground_truth_localizer" name="carla_ground_truth_localizer" output="screen">
+      <param from="$(find-pkg-share carla_v0_10_0_kiapi_ioniq5_vehicle_launch)/config/carla_ground_truth_localizer.param.yaml"/>
+      <remap from="~/input/carla_odometry" to="$(var carla_topic_prefix)/odometry"/>
+    </node>
+
+    <include file="$(find-pkg-share autoware_twist2accel)/launch/twist2accel.launch.xml">
+      <arg name="in_odom" value="/localization/kinematic_state"/>
+      <arg name="in_twist" value="/localization/twist_estimator/twist_with_covariance"/>
+      <arg name="out_accel" value="/localization/acceleration"/>
+    </include>
+  </group>
+</launch>

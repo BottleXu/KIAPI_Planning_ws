@@ -1,0 +1,4 @@
+/**:
+  ros__parameters:
+    # When false, the mission route is relayed unchanged.
+    enable: true

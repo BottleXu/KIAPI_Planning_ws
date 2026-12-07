@@ -1,0 +1,39 @@
+# accel_map.csv, brake_map.csv: measured on vehicle.kiapi.ioniq5 (CARLA 0.10.0, KIAPI) by carla_accel_map_010,
+# throttle 0.0 - 1.0, brake 0.0 - 0.7, 0 - 13.89 m/s.
+# The ioniq5 does not move from standstill below throttle ~0.42 (accel_map.csv speed 0 column).
+# brake 0.8 is not in the map: its measurement scattered between -6.7 and -15 m/s^2 (wheel lock).
+# steer_map.csv: copied from autoware_carla_interface, unused (convert_steer_cmd: false).
+# steer_cmd is passed through as the steering tire angle [rad] (convert_steer_cmd: false).
+/**:
+  ros__parameters:
+    csv_path_accel_map: $(find-pkg-share carla_v0_10_0_kiapi_ioniq5_vehicle_launch)/config/accel_map.csv
+    csv_path_brake_map: $(find-pkg-share carla_v0_10_0_kiapi_ioniq5_vehicle_launch)/config/brake_map.csv
+    csv_path_steer_map: $(find-pkg-share carla_v0_10_0_kiapi_ioniq5_vehicle_launch)/config/steer_map.csv
+    convert_accel_cmd: true
+    convert_brake_cmd: true
+    convert_steer_cmd: false
+    use_steer_ff: true
+    use_steer_fb: true
+    is_debugging: false
+    max_throttle: 1.0 # only 1.0 gives >= 1.8 m/s^2 at every speed of accel_map.csv (0.8: 1.14 m/s^2 at 0 m/s)
+    max_brake: 0.7 # last row of brake_map.csv, -6.0 m/s^2
+    max_steer: 10.0
+    min_steer: -10.0
+    steer_pid:
+      kp: 150.0
+      ki: 15.0
+      kd: 0.0
+      max: 8.0
+      min: -8.0
+      max_p: 8.0
+      min_p: -8.0
+      max_i: 8.0
+      min_i: -8.0
+      max_d: 0.0
+      min_d: 0.0
+      invalid_integration_decay: 0.97
+    convert_steer_cmd_method: "vgr" # "vgr" or "steer_map"
+    vgr_coef_a: 15.713
+    vgr_coef_b: 0.053
+    vgr_coef_c: 0.042
+    convert_actuation_to_steering_status: false

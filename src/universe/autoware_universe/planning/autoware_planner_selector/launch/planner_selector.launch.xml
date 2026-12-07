@@ -1,0 +1,21 @@
+<launch>
+  <arg name="input_behavior_trajectory" default="/planning/scenario_planning/velocity_smoother/trajectory"/>
+  <arg name="input_diffusion_trajectory" default="/planning/trajectory_generator/trajectory"/>
+  <arg name="input_behavior_turn_indicators" default="/planning/planner_selector/behavior/turn_indicators_cmd"/>
+  <arg name="input_diffusion_turn_indicators" default="/planning/planner_selector/diffusion/turn_indicators_cmd"/>
+  <arg name="output_trajectory" default="/planning/planner_selector/trajectory"/>
+  <arg name="output_turn_indicators" default="/planning/turn_indicators_cmd"/>
+  <arg name="output_selected_planner" default="/planning/planner_selector/output/selected_planner"/>
+  <arg name="config_file" default="$(find-pkg-share autoware_planner_selector)/config/planner_selector.param.yaml"/>
+
+  <node pkg="autoware_planner_selector" exec="autoware_planner_selector_exe" name="planner_selector" output="screen">
+    <remap from="input/behavior/trajectory" to="$(var input_behavior_trajectory)"/>
+    <remap from="input/diffusion/trajectory" to="$(var input_diffusion_trajectory)"/>
+    <remap from="input/behavior/turn_indicators" to="$(var input_behavior_turn_indicators)"/>
+    <remap from="input/diffusion/turn_indicators" to="$(var input_diffusion_turn_indicators)"/>
+    <remap from="output/trajectory" to="$(var output_trajectory)"/>
+    <remap from="output/turn_indicators" to="$(var output_turn_indicators)"/>
+    <remap from="output/selected_planner" to="$(var output_selected_planner)"/>
+    <param from="$(var config_file)"/>
+  </node>
+</launch>

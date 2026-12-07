@@ -1,0 +1,5 @@
+/**:
+  ros__parameters:
+    update_rate: 10.0
+    default_planner: behavior
+    max_trajectory_age_sec: 3.0

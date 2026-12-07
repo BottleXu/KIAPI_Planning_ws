@@ -1,0 +1,10 @@
+# CARLA sensor.other.imu has no bias (noise attributes are not set in the bridge config): offsets are 0.
+# The stddev values are those of the real ioniq5 (sample_sensor_kit/imu_corrector.param.yaml).
+/**:
+  ros__parameters:
+    angular_velocity_stddev_xx: 0.00339
+    angular_velocity_stddev_yy: 0.00339
+    angular_velocity_stddev_zz: 0.00339
+    angular_velocity_offset_x: 0.0
+    angular_velocity_offset_y: 0.0
+    angular_velocity_offset_z: 0.0

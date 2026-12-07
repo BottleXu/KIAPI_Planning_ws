@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- KIAPI.launch.xml for CARLA 0.10.0 (vehicle.kiapi.ioniq5) via carla_simple_bridge (/carla/ego_vehicle/* topics).
+     Bridge: kiapi_carla_bridge with vehicle:=ioniq5 (config/010/<carla_network>_ioniq5.yaml, town KIAPI, mode.publish.select direct).
+     The sensor poses and vehicle dimensions are those of the real vehicle (sample_sensor_kit / sample_vehicle). -->
+<launch>
+  <!-- Essential parameters -->
+  <!-- ./map_data holds the real-vehicle map_projector_info.yaml; the lanelet2 map has no local_x/local_y,
+       so the CARLA world only lines up with a map whose projector origin is the CARLA map origin -->
+  <!-- <arg name="map_path" default="$(env HOME)/autoware_resource/map/kiapi_260107_carla" description="point cloud and lanelet2 map directory path"/> -->
+  <arg name="map_path" default="./map_data" description="point cloud and lanelet2 map directory path"/>
+  <!-- <arg name="map_path" default="$(env HOME)/autoware_resource/map/kiapi_260107_extended" description="point cloud and lanelet2 map directory path"/> -->
+  <arg name="vehicle_model" default="carla_v0_10_0_kiapi_ioniq5_vehicle" description="vehicle model name"/>
+  <arg name="sensor_model" default="carla_v0_10_0_kiapi_ioniq5_sensor_kit" description="sensor model name"/>
+  <arg name="vehicle_id" default="$(env VEHICLE_ID default)" description="vehicle specific ID"/>
+  <arg name="data_path" default="$(env HOME)/autoware_data/ml_models" description="packages data and artifacts directory path"/>
+  <arg name="localization_mode" default="ground_truth" description="ndt: Autoware localization (needs pointcloud map), ground_truth: use /carla/ego_vehicle/odometry"/>
+  <!-- Read by <sensor_model>_launch/sensing.launch.xml through the inherited launch configuration -->
+  <arg name="carla_network" default="wifi" description="bridge config: wifi (wifi_ioniq5.yaml) | wired (wired_ioniq5.yaml)"/>
+
+  <!-- launch module preset -->
+  <arg name="planning_setting" default="dual_planner" description="planning setting: rule_based / diffusion_planner / dual_planner"/>
+  <arg name="planning_module_preset" default="default" description="planning module preset"/>
+  <arg name="control_module_preset" default="default" description="control module preset"/>
+
+  <!-- Optional parameters -->
+  <!-- Modules to be launched -->
+  <arg name="vehicle" default="true" description="launch vehicle"/>
+  <arg name="system" default="true" description="launch system"/>
+  <arg name="map" default="true" description="launch map"/>
+  <arg name="sensing" default="true" description="launch sensing"/>
+  <arg name="perception" default="true" description="launch perception"/>
+  <arg name="planning" default="true" description="launch planning"/>
+  <arg name="control" default="true" description="launch control"/>
+  <!-- Pointcloud container -->
+  <arg name="pointcloud_container_name" default="pointcloud_container"/>
+  <!-- Map -->
+  <arg name="lanelet2_map_file" default="lanelet2_map.osm" description="lanelet2 map file name"/>
+  <arg name="pointcloud_map_file" default="pointcloud_map.pcd" description="pointcloud map file name"/>
+  <!-- Perception: read by tier4_perception_component.launch.xml through the inherited launch configuration.
+       Off by default: $(var data_path)/tensorrt_yolox has no car_ped_tl_detector_labels.txt, so the
+       traffic_light_node_container aborts. -->
+  <arg name="use_traffic_light_recognition" default="false" description="launch traffic light recognition"/>
+  <!-- System -->
+  <arg name="launch_system_monitor" default="false" description="launch system monitor"/>
+  <arg name="launch_dummy_diag_publisher" default="false" description="launch dummy diag publisher"/>
+  <!-- Tools -->
+  <arg name="rviz" default="true" description="launch rviz"/>
+
+  <!-- Read by <vehicle_model>_launch/vehicle_interface.launch.xml through the inherited launch configuration -->
+  <let name="carla_ground_truth_localization" value="$(eval &quot;'$(var localization_mode)' == 'ground_truth'&quot;)"/>
+  <let name="carla_diagnostic_graph" value="autoware-carla-ground-truth.yaml" if="$(var carla_ground_truth_localization)"/>
+  <let name="carla_diagnostic_graph" value="autoware-main.yaml" unless="$(var carla_ground_truth_localization)"/>
+  <!-- Read by <sensor_model>_launch/sensing.launch.xml. Off: the bridge cannot parse the KIAPI georeference,
+       so CARLA lat/lon does not match the map projector -->
+  <let name="launch_gnss" value="false"/>
+  <let name="use_pointcloud_map" value="false"/>
+
+
+  <group scoped="false">
+    <include file="$(find-pkg-share autoware_launch)/launch/autoware.launch.xml">
+      <!-- Common -->
+      <arg name="map_path" value="$(var map_path)"/>
+      <arg name="vehicle_model" value="$(var vehicle_model)"/>
+      <arg name="sensor_model" value="$(var sensor_model)"/>
+      <arg name="data_path" value="$(var data_path)"/>
+      <!-- launch module preset -->
+      <arg name="planning_setting" value="$(var planning_setting)"/>
+      <arg name="planning_module_preset" value="$(var planning_module_preset)"/>
+      <arg name="control_module_preset" value="$(var control_module_preset)"/>
+      <!-- Modules to be launched -->
+      <arg name="launch_vehicle" value="$(var vehicle)"/>
+      <arg name="launch_map" value="$(var map)"/>
+      <arg name="launch_sensing" value="$(var sensing)"/>
+      <arg name="launch_localization" value="$(eval &quot;'$(var localization_mode)' == 'ndt'&quot;)"/>
+      <arg name="launch_perception" value="$(var perception)"/>
+      <arg name="launch_planning" value="$(var planning)"/>
+      <arg name="launch_control" value="$(var control)"/>
+      <!-- Global parameters -->
+      <arg name="use_sim_time" value="true"/>
+      <!-- Skips the GPS-only localization -->
+      <arg name="is_simulation" value="true"/>
+      <!-- Skips the real-vehicle CAN nodes -->
+      <arg name="launch_can_interface" value="false"/>
+      <!-- Pointcloud container -->
+      <arg name="pointcloud_container_name" value="$(var pointcloud_container_name)"/>
+      <!-- Vehicle -->
+      <arg name="vehicle_id" value="$(var vehicle_id)"/>
+      <arg name="launch_vehicle_interface" value="true"/>
+      <!-- carla_vehicle_interface publishes /vehicle/status/control_mode; the ADAPI publishes /api/motion/state -->
+      <arg name="publish_control_mode" value="false"/>
+      <arg name="publish_motion_state" value="false"/>
+      <!-- System -->
+      <arg name="launch_system" value="$(var system)"/>
+      <arg name="system_run_mode" value="logging_simulation"/>
+      <arg name="launch_system_monitor" value="$(var launch_system_monitor)"/>
+      <arg name="launch_dummy_diag_publisher" value="$(var launch_dummy_diag_publisher)"/>
+      <arg name="diagnostic_graph_aggregator_graph_path" value="$(find-pkg-share autoware_launch)/config/system/diagnostics/$(var carla_diagnostic_graph)"/>
+      <!-- Map -->
+      <arg name="lanelet2_map_file" value="$(var lanelet2_map_file)"/>
+      <arg name="pointcloud_map_file" value="$(var pointcloud_map_file)"/>
+      <!-- Sensing -->
+      <arg name="launch_sensing_driver" value="false"/>
+      <!-- Tools -->
+      <arg name="rviz" value="$(var rviz)"/>
+    </include>
+  </group>
+</launch>

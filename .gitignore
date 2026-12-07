@@ -1,0 +1,5 @@
+# Track only src/ (ignore everything else at workspace root)
+/*
+!/.gitignore
+!/src/
+!/src/**

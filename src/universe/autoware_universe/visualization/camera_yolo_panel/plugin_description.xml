@@ -1,0 +1,9 @@
+<library path="camera_yolo_panel">
+  <class name="camera_yolo_panel/CameraYoloPanel"
+         type="camera_yolo_panel::CameraYoloPanel"
+         base_class_type="rviz_common::Panel">
+    <description>
+      A panel to control Camera, YOLO and rqt_image_view.
+    </description>
+  </class>
+</library>

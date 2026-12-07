@@ -1,0 +1,12 @@
+<launch>
+  <arg name="map_topic_name" default="/map/vector_map"/>
+  <arg name="manual_lane_change_handler_param_path" default="$(find-pkg-share autoware_manual_lane_change_handler)/config/manual_lane_change_handler.param.yaml"/>
+  <arg name="force_behavior_planner_on_lane_change" default="false"/>
+  <node pkg="autoware_manual_lane_change_handler" exec="autoware_manual_lane_change_handler_node" name="manual_lane_change_handler" namespace="">
+    <remap from="~/input/vector_map" to="$(var map_topic_name)"/>
+    <remap from="~/input/odometry" to="/localization/kinematic_state"/>
+    <remap from="~/input/reroute_availability" to="/planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner/output/is_reroute_available"/>
+    <param from="$(var manual_lane_change_handler_param_path)"/>
+    <param name="force_behavior_planner_on_lane_change" value="$(var force_behavior_planner_on_lane_change)"/>
+  </node>
+</launch>

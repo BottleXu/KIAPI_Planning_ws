@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>carla_v0_10_0_kiapi_ioniq5_vehicle_description</name>
+  <version>0.41.0</version>
+  <description>Vehicle description of the CARLA 0.10.0 ego vehicle (vehicle.kiapi.ioniq5) with the dimensions of the real KIAPI ioniq5, driven through carla_simple_bridge</description>
+  <maintainer email="noreply@example.com">Autoware Maintainer</maintainer>
+  <license>Apache License 2.0</license>
+
+  <buildtool_depend>ament_cmake_auto</buildtool_depend>
+
+  <exec_depend>xacro</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>
