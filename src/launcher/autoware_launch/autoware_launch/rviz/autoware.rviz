@@ -36,6 +36,8 @@ Panels:
     Name: PlannerSelectorPanel
   - Class: ManualLaneSelection
     Name: ManualLaneSelection
+  - Class: kiapi_route_control_rviz_plugin/RouteControlPanel
+    Name: RouteControlPanel
 Visualization Manager:
   Class: ""
   Displays:
@@ -4349,6 +4351,8 @@ Window Geometry:
   KIAPI_TextPanel:
     collapsed: false
   ManualLaneSelection:
+    collapsed: false
+  RouteControlPanel:
     collapsed: false
   PlannerSelectorPanel:
     collapsed: false

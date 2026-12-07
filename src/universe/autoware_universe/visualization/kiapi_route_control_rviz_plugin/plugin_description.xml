@@ -1,0 +1,9 @@
+<library path="kiapi_route_control_rviz_plugin">
+  <class name="kiapi_route_control_rviz_plugin/RouteControlPanel"
+         type="kiapi_route_control_rviz_plugin::RouteControlPanel"
+         base_class_type="rviz_common::Panel">
+    <description>
+      Panel for intersection turn cycling and manual lane change.
+    </description>
+  </class>
+</library>

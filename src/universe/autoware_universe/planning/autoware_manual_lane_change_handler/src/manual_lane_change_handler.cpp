@@ -137,6 +137,7 @@ ManualLaneChangeHandler::ManualLaneChangeHandler(const rclcpp::NodeOptions & opt
     "~/input/odometry", rclcpp::QoS(1),
     [this](const nav_msgs::msg::Odometry::ConstSharedPtr msg) {
       odometry_ = msg;
+      maybe_clear_turn_preference_after_exit();
       maybe_refresh_route_corridor_for_goal();
     });
 
@@ -147,6 +148,10 @@ ManualLaneChangeHandler::ManualLaneChangeHandler(const rclcpp::NodeOptions & opt
   srv_set_preferred_lane = create_service<SetPreferredLane>(
     "~/set_preferred_lane",
     service_utils::handle_exception(&ManualLaneChangeHandler::set_preferred_lane, this));
+
+  srv_set_turn_preference_ = create_service<SetTurnPreference>(
+    "~/set_turn_preference",
+    service_utils::handle_exception(&ManualLaneChangeHandler::set_turn_preference, this));
 
   client_ = this->create_client<SetPreferredPrimitive>(
     "/planning/mission_planning/mission_planner/set_preferred_primitive");
@@ -389,9 +394,14 @@ size_t ManualLaneChangeHandler::rebuild_route_corridor_from_ego(
       route_lanelet_ids.insert(p.id);
     }
   }
+  manual_lane_change_controller::CorridorSearchParams search_params;
+  search_params.forward_length = corridor_forward_length_;
+  search_params.max_path_candidates = corridor_max_path_candidates_;
+  if (is_turn_preference_active()) {
+    search_params.preferred_branch = current_branch_kind_;
+  }
   const auto steps = manual_lane_change_controller::search_corridor(
-    route_handler_, ego_ll, ego_pose, route_lanelet_ids,
-    {corridor_forward_length_, corridor_max_path_candidates_});
+    route_handler_, ego_ll, ego_pose, route_lanelet_ids, search_params);
   if (steps.size() < 2) {
     return 0;
   }
@@ -437,9 +447,83 @@ size_t ManualLaneChangeHandler::rebuild_route_corridor_from_ego(
   return route.segments.size();
 }
 
+void ManualLaneChangeHandler::clear_turn_preference()
+{
+  current_branch_kind_ = BranchKind::Straight;
+  pending_exit_lanelet_id_ = 0;
+  turn_preference_engaged_ = false;
+}
+
+bool ManualLaneChangeHandler::is_turn_preference_active() const
+{
+  return turn_preference_engaged_;
+}
+
+std::optional<int64_t> ManualLaneChangeHandler::resolve_ego_lanelet_id() const
+{
+  if (!odometry_ || !current_route_ || !route_handler_.getLaneletMapPtr()) {
+    return std::nullopt;
+  }
+
+  lanelet::ConstLanelet within_ll;
+  const bool has_within =
+    route_handler_.getClosestLaneletWithinRoute(odometry_->pose.pose, &within_ll);
+
+  lanelet::ConstLanelet map_ego = within_ll;
+  const auto road_lanelets = lanelet::utils::query::roadLanelets(
+    lanelet::utils::query::laneletLayer(route_handler_.getLaneletMapPtr()));
+  if (!lanelet::utils::query::getClosestLanelet(road_lanelets, odometry_->pose.pose, &map_ego)) {
+    if (!has_within) {
+      return std::nullopt;
+    }
+    return static_cast<int64_t>(within_ll.id());
+  }
+
+  const bool ego_inside_within =
+    has_within && lanelet::utils::isInLanelet(odometry_->pose.pose, within_ll);
+  return ego_inside_within ? static_cast<int64_t>(within_ll.id())
+                           : static_cast<int64_t>(map_ego.id());
+}
+
+void ManualLaneChangeHandler::maybe_clear_turn_preference_after_exit()
+{
+  if (!is_turn_preference_active() || pending_exit_lanelet_id_ == 0 || !odometry_) {
+    return;
+  }
+  if (!lanelet_exists(pending_exit_lanelet_id_)) {
+    clear_turn_preference();
+    return;
+  }
+
+  const auto exit_ll = get_lanelet_by_id(pending_exit_lanelet_id_);
+  if (lanelet::utils::isInLanelet(odometry_->pose.pose, exit_ll)) {
+    return;
+  }
+
+  const auto ego_id = resolve_ego_lanelet_id();
+  if (!ego_id || !current_route_) {
+    return;
+  }
+
+  bool saw_exit = false;
+  for (const auto & seg : current_route_->segments) {
+    if (seg.preferred_primitive.id == pending_exit_lanelet_id_) {
+      saw_exit = true;
+      continue;
+    }
+    if (saw_exit && seg.preferred_primitive.id == *ego_id) {
+      RCLCPP_INFO(
+        logger_, "Cleared turn preference after passing exit lanelet %ld.",
+        pending_exit_lanelet_id_);
+      clear_turn_preference();
+      return;
+    }
+  }
+}
+
 void ManualLaneChangeHandler::maybe_refresh_route_corridor_for_goal()
 {
-  // Corridor extension only runs during an active manual LEFT/RIGHT override.
+  // Corridor extension runs during an active manual LEFT/RIGHT override or turn preference.
   if (!odometry_ || !current_route_ || !route_handler_.getLaneletMapPtr()) {
     return;
   }
@@ -449,7 +533,9 @@ void ManualLaneChangeHandler::maybe_refresh_route_corridor_for_goal()
   if (!client_->service_is_ready()) {
     return;
   }
-  if (shift_number_ == 0 || suppress_proactive_corridor_after_auto_) {
+  if (
+    (shift_number_ == 0 && !is_turn_preference_active()) ||
+    suppress_proactive_corridor_after_auto_) {
     return;
   }
 
@@ -520,6 +606,12 @@ void ManualLaneChangeHandler::maybe_refresh_route_corridor_for_goal()
   if (rebuilt_n == 0) {
     return;
   }
+  if (shift_number_ != 0 && !apply_shift_number_to_route(route)) {
+    RCLCPP_WARN(
+      logger_, "Proactive corridor refresh skipped: failed to re-apply shift_number=%d",
+      static_cast<int>(shift_number_));
+    return;
+  }
   if (is_same_segments(route.segments, current_route_->segments)) {
     return;
   }
@@ -546,6 +638,73 @@ void ManualLaneChangeHandler::maybe_refresh_route_corridor_for_goal()
           logger_, "Proactive corridor refresh failed: %s", response->status.message.c_str());
       }
     });
+}
+
+bool ManualLaneChangeHandler::apply_shift_number_to_route(LaneletRoute & route)
+{
+  if (shift_number_ == 0 || route.segments.empty()) {
+    return true;
+  }
+
+  const bool want_left = shift_number_ < 0;
+  const size_t steps = static_cast<size_t>(std::abs(shift_number_));
+
+  for (auto & seg : route.segments) {
+    if (
+      seg.preferred_primitive.primitive_type == "area" ||
+      !lanelet_exists(seg.preferred_primitive.id)) {
+      continue;
+    }
+    lanelet::ConstLanelet current = get_lanelet_by_id(seg.preferred_primitive.id);
+    for (size_t i = 0; i < steps; ++i) {
+      const auto neighbor = want_left ? route_handler_.getLeftLanelet(current, true, true)
+                                      : route_handler_.getRightLanelet(current, true, true);
+      if (!neighbor) {
+        break;
+      }
+      current = *neighbor;
+    }
+    if (current.id() == seg.preferred_primitive.id) {
+      continue;
+    }
+    LaneletPrimitive preferred;
+    preferred.id = current.id();
+    preferred.primitive_type = "lane";
+    seg.preferred_primitive = preferred;
+    if (std::none_of(seg.primitives.begin(), seg.primitives.end(), [&](const auto & p) {
+          return p.id == preferred.id;
+        })) {
+      seg.primitives.push_back(preferred);
+    }
+  }
+
+  expand_segments_unique(route.segments, 0);
+  if (!is_looped_with_log(route.segments)) {
+    return route.segments.size() >= 2;
+  }
+
+  for (auto & seg : route.segments) {
+    seg.primitives.clear();
+    seg.primitives.push_back(seg.preferred_primitive);
+  }
+  if (!is_looped_with_log(route.segments)) {
+    return route.segments.size() >= 2;
+  }
+
+  std::unordered_set<int64_t> seen_preferred;
+  std::vector<LaneletSegment> deduped;
+  deduped.reserve(route.segments.size());
+  for (const auto & seg : route.segments) {
+    if (!seen_preferred.insert(seg.preferred_primitive.id).second) {
+      break;
+    }
+    deduped.push_back(seg);
+  }
+  if (deduped.size() < 2 || is_looped_with_log(deduped)) {
+    return false;
+  }
+  route.segments = std::move(deduped);
+  return true;
 }
 
 bool ManualLaneChangeHandler::is_ego_inside_baseline_route() const
@@ -634,6 +793,7 @@ void ManualLaneChangeHandler::route_callback(const LaneletRoute::ConstSharedPtr 
   if (!current_route_) {
     shift_number_ = 0;
     publish_shift_number();
+    clear_turn_preference();
   }
 
   const bool uuid_changed = current_route_ && msg->uuid != current_route_->uuid;
@@ -641,12 +801,14 @@ void ManualLaneChangeHandler::route_callback(const LaneletRoute::ConstSharedPtr 
     RCLCPP_INFO(logger_, "Resetting shift number due to route UUID change.");
     shift_number_ = 0;
     publish_shift_number();
+    clear_turn_preference();
   }
 
   if (route.segments.empty()) {
     baseline_route_.reset();
     // ARRIVED / ClearRoute publishes an empty route before a new goal.
     suppress_proactive_corridor_after_auto_ = false;
+    clear_turn_preference();
   } else if (!baseline_route_ || uuid_changed || !current_route_) {
     // Snapshot the original goal corridor only; a same-UUID rebuild must not replace it.
     baseline_route_ = std::make_shared<LaneletRoute>(route);
@@ -815,6 +977,128 @@ void ManualLaneChangeHandler::set_preferred_lane(
 
   res->status.success = lane_change_request_result.success;
   res->status.message = lane_change_request_result.message;
+}
+
+void ManualLaneChangeHandler::set_turn_preference(
+  const SetTurnPreference::Request::SharedPtr req, const SetTurnPreference::Response::SharedPtr res)
+{
+  const bool step_left = req->step_direction == SetTurnPreference::Request::STEP_LEFT;
+  const bool step_right = req->step_direction == SetTurnPreference::Request::STEP_RIGHT;
+  if (!step_left && !step_right) {
+    res->status.success = false;
+    res->status.message = "invalid step_direction";
+    return;
+  }
+
+  if (!client_->wait_for_service(std::chrono::seconds(5))) {
+    res->status.success = false;
+    res->status.message = "Service /planning/set_preferred_primitive not available.";
+    return;
+  }
+  if (!current_route_ || current_route_->segments.empty()) {
+    res->status.success = false;
+    res->status.message = "No current route available.";
+    return;
+  }
+  if (!odometry_ || !route_handler_.getLaneletMapPtr()) {
+    res->status.success = false;
+    res->status.message = "Odometry or map is not available yet.";
+    return;
+  }
+
+  const auto ego_lanelet_id_opt = resolve_ego_lanelet_id();
+  if (!ego_lanelet_id_opt || !lanelet_exists(*ego_lanelet_id_opt)) {
+    res->status.success = false;
+    res->status.message = "Failed to find closest lanelet.";
+    return;
+  }
+  const int64_t ego_lanelet_id = *ego_lanelet_id_opt;
+  const auto ego_ll = get_lanelet_by_id(ego_lanelet_id);
+
+  const auto branches = manual_lane_change_controller::list_first_intersection_branches(
+    route_handler_, ego_ll, corridor_forward_length_);
+  if (branches.size() != 4) {
+    res->status.success = false;
+    res->status.message = "blocked";
+    return;
+  }
+
+  size_t current_index = static_cast<size_t>(current_branch_kind_);
+  if (!branches[current_index].available) {
+    current_index = static_cast<size_t>(BranchKind::Straight);
+    current_branch_kind_ = BranchKind::Straight;
+  }
+
+  const size_t next_index =
+    step_left ? (current_index + branches.size() - 1) % branches.size()
+              : (current_index + 1) % branches.size();
+  const auto & next_branch = branches[next_index];
+  if (!next_branch.available) {
+    RCLCPP_WARN(
+      logger_, "Turn preference step %s blocked (target=%s).", step_left ? "LEFT" : "RIGHT",
+      manual_lane_change_controller::branch_kind_to_string(next_branch.kind));
+    res->status.success = false;
+    res->status.message = "blocked";
+    return;
+  }
+
+  current_branch_kind_ = next_branch.kind;
+  pending_exit_lanelet_id_ = static_cast<int64_t>(next_branch.exit_lanelet_id);
+  turn_preference_engaged_ = true;
+  suppress_proactive_corridor_after_auto_ = false;
+
+  LaneletRoute route = *current_route_;
+  const size_t rebuilt_n = rebuild_route_corridor_from_ego(route, ego_lanelet_id);
+  if (rebuilt_n == 0) {
+    clear_turn_preference();
+    res->status.success = false;
+    res->status.message = "Failed to rebuild corridor for turn preference.";
+    return;
+  }
+
+  for (const auto & seg : route.segments) {
+    if (!lanelet_exists(seg.preferred_primitive.id)) {
+      continue;
+    }
+    const auto ll = get_lanelet_by_id(seg.preferred_primitive.id);
+    const std::string turn_direction = ll.attributeOr("turn_direction", "none");
+    if (
+      (current_branch_kind_ == BranchKind::Left && turn_direction == "left") ||
+      (current_branch_kind_ == BranchKind::Right && turn_direction == "right")) {
+      pending_exit_lanelet_id_ = seg.preferred_primitive.id;
+      break;
+    }
+  }
+
+  std::vector<LaneletPrimitive> preferred;
+  preferred.reserve(route.segments.size());
+  for (const auto & seg : route.segments) {
+    preferred.push_back(seg.preferred_primitive);
+  }
+
+  auto set_req = std::make_shared<SetPreferredPrimitive::Request>();
+  set_req->preferred_primitives = preferred;
+  set_req->segments = route.segments;
+  set_req->reset = false;
+  set_req->uuid = current_route_->uuid;
+
+  request_behavior_planner_for_lane_change();
+
+  client_->async_send_request(
+    set_req, [this](rclcpp::Client<SetPreferredPrimitive>::SharedFuture future) {
+      const auto response = future.get();
+      if (!response->status.success) {
+        RCLCPP_WARN(
+          logger_, "Turn preference corridor update failed: %s", response->status.message.c_str());
+      }
+    });
+
+  const std::string selected =
+    manual_lane_change_controller::branch_kind_to_string(current_branch_kind_);
+  RCLCPP_INFO(
+    logger_, "Turn preference selected: %s (exit=%ld)", selected.c_str(), pending_exit_lanelet_id_);
+  res->status.success = true;
+  res->status.message = selected;
 }
 
 void ManualLaneChangeHandler::request_behavior_planner_for_lane_change()
@@ -1428,11 +1712,31 @@ LaneChangeRequestResult ManualLaneChangeHandler::process_lane_change_request(
   }
 
   // After preferred moves, refill primitives so the route area follows the new preferred.
-  expand_segments_unique(
-    route.segments, static_cast<size_t>(std::distance(route.segments.begin(), start_iter)));
+  const size_t expand_from =
+    static_cast<size_t>(std::distance(route.segments.begin(), start_iter));
+  expand_segments_unique(route.segments, expand_from);
 
   if (is_looped_with_log(route.segments)) {
-    return not_possible("extended route area would be looped");
+    for (size_t i = expand_from; i < route.segments.size(); ++i) {
+      auto & seg = route.segments[i];
+      seg.primitives.clear();
+      seg.primitives.push_back(seg.preferred_primitive);
+    }
+    if (is_looped_with_log(route.segments)) {
+      std::unordered_set<int64_t> seen_preferred;
+      std::vector<LaneletSegment> deduped;
+      deduped.reserve(route.segments.size());
+      for (const auto & seg : route.segments) {
+        if (!seen_preferred.insert(seg.preferred_primitive.id).second) {
+          break;
+        }
+        deduped.push_back(seg);
+      }
+      if (deduped.size() < 2 || is_looped_with_log(deduped)) {
+        return not_possible("extended route area would be looped");
+      }
+      route.segments = std::move(deduped);
+    }
   }
 
   shift_number_ += (override_direction == DIRECTION::MANUAL_LEFT) ? -1 : 1;

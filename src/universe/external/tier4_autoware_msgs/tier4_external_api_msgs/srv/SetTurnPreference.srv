@@ -1,0 +1,8 @@
+# Relative step at the upcoming first intersection (circular branch selection).
+uint8 STEP_LEFT = 0
+uint8 STEP_RIGHT = 1
+
+uint8 step_direction
+---
+autoware_common_msgs/ResponseStatus status
+# status.message examples: "left" / "straight" / "right" / "blocked"

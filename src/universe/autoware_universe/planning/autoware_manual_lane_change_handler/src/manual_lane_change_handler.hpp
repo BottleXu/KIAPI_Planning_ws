@@ -35,6 +35,7 @@
 #include <autoware_planning_msgs/srv/set_waypoint_route.hpp>
 #include <nav_msgs/msg/odometry.hpp>
 #include <tier4_external_api_msgs/srv/set_preferred_lane.hpp>
+#include <tier4_external_api_msgs/srv/set_turn_preference.hpp>
 #include <tier4_planning_msgs/msg/reroute_availability.hpp>
 
 #include <boost/uuid/uuid.hpp>
@@ -54,6 +55,8 @@ using autoware_planning_msgs::msg::LaneletRoute;
 using autoware_planning_msgs::msg::LaneletSegment;
 using autoware_planning_msgs::srv::SetPreferredPrimitive;
 using tier4_external_api_msgs::srv::SetPreferredLane;
+using tier4_external_api_msgs::srv::SetTurnPreference;
+using manual_lane_change_controller::BranchKind;
 
 struct LaneChangeRequestResult
 {
@@ -104,6 +107,9 @@ private:
   /// Returns the new segment count (0 on failure).
   size_t rebuild_route_corridor_from_ego(LaneletRoute & route, const int64_t ego_lanelet_id);
 
+  /// After a corridor rebuild, re-apply accumulated manual LEFT/RIGHT shifts to preferreds.
+  bool apply_shift_number_to_route(LaneletRoute & route);
+
   /// When near/past the mission goal during a manual LEFT/RIGHT override, extend the route
   /// corridor so the trajectory horizon survives. Called from odometry (throttled).
   void maybe_refresh_route_corridor_for_goal();
@@ -137,11 +143,19 @@ private:
   void set_preferred_lane(
     const SetPreferredLane::Request::SharedPtr req,
     const SetPreferredLane::Response::SharedPtr res);
+  void set_turn_preference(
+    const SetTurnPreference::Request::SharedPtr req,
+    const SetTurnPreference::Response::SharedPtr res);
   LaneChangeRequestResult process_lane_change_request(
     const int64_t ego_lanelet_id, const SetPreferredLane::Request::SharedPtr req);
   void publish_shift_number();
+  void clear_turn_preference();
+  void maybe_clear_turn_preference_after_exit();
+  std::optional<int64_t> resolve_ego_lanelet_id() const;
+  bool is_turn_preference_active() const;
 
   rclcpp::Service<SetPreferredLane>::SharedPtr srv_set_preferred_lane;
+  rclcpp::Service<SetTurnPreference>::SharedPtr srv_set_turn_preference_;
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr sub_odometry_;
   rclcpp::Subscription<autoware_map_msgs::msg::LaneletMapBin>::SharedPtr sub_map_;
   rclcpp::Subscription<LaneletRoute>::SharedPtr sub_route_;
@@ -164,6 +178,9 @@ private:
   rclcpp::Logger logger_;
 
   int8_t shift_number_{0};
+  BranchKind current_branch_kind_{BranchKind::Straight};
+  int64_t pending_exit_lanelet_id_{0};
+  bool turn_preference_engaged_{false};
   bool corridor_refresh_in_flight_{false};
   bool check_reroute_availability_{false};
   bool force_behavior_planner_on_lane_change_{false};

@@ -22,16 +22,29 @@
 #include <lanelet2_core/primitives/Lanelet.h>
 
 #include <cstdint>
+#include <optional>
 #include <unordered_set>
 #include <vector>
 
 namespace manual_lane_change_controller
 {
 
+/// Fixed circular order for first-intersection branch selection.
+enum class BranchKind { Left = 0, Straight = 1, Right = 2, UTurn = 3 };
+
+struct IntersectionBranch
+{
+  BranchKind kind{BranchKind::Straight};
+  lanelet::Id exit_lanelet_id{0};
+  bool available{false};
+};
+
 struct CorridorSearchParams
 {
   double forward_length{450.0};
   size_t max_path_candidates{256};
+  /// When set, candidates that pass through this first-intersection branch are preferred.
+  std::optional<BranchKind> preferred_branch{};
 };
 
 /// One longitudinal step of the corridor. `lateral_from` holds the lanelets the corridor left by
@@ -42,17 +55,21 @@ struct CorridorStep
   std::vector<lanelet::ConstLanelet> lateral_from;
 };
 
+/// Fixed 4-slot circular list (Left, Straight, Right, UTurn). Missing exits are `available=false`.
+std::vector<IntersectionBranch> list_first_intersection_branches(
+  const autoware::route_handler::RouteHandler & route_handler, const lanelet::ConstLanelet & start,
+  const double max_search_length = 450.0);
+
+const char * branch_kind_to_string(BranchKind kind);
+
 /// Search a corridor of `params.forward_length` ahead of `ego_pose`, starting at `start`.
-/// Candidates come from RoutingGraph::possiblePaths (first without lane changes, then with lane
-/// changes when no candidate reaches the length) and are ranked by: reaches the length, overlap
-/// with `route_lanelet_ids`, fewer turning lanelets, fewer lane changes, smaller heading change.
-/// Returns an empty vector when fewer than two steps are found.
+/// Ranking: reaches length, preferred first-intersection branch (if set), route overlap, fewer
+/// turns, fewer lane changes, smaller heading change.
 std::vector<CorridorStep> search_corridor(
   const autoware::route_handler::RouteHandler & route_handler, const lanelet::ConstLanelet & start,
   const geometry_msgs::msg::Pose & ego_pose, const std::unordered_set<int64_t> & route_lanelet_ids,
   const CorridorSearchParams & params);
 
-/// Pose at the end of the lanelet centerline, oriented along its last segment.
 geometry_msgs::msg::Pose lanelet_end_pose(const lanelet::ConstLanelet & lanelet);
 
 }  // namespace manual_lane_change_controller
