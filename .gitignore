@@ -1,5 +1,7 @@
 # Track only src/ (ignore everything else at workspace root)
 /*
 !/.gitignore
+!/CHANGELOG.rst
+!/Readme.md
 !/src/
 !/src/**
