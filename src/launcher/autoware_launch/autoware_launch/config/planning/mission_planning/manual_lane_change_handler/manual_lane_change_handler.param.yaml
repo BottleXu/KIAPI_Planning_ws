@@ -10,6 +10,10 @@
       refresh_margin: 200.0 # [m] skip the proactive refresh while more corridor than this is left ahead
       refresh_interval: 2.0 # [s] minimum interval between proactive refresh attempts
       max_path_candidates: 256 # upper bound of the corridor search candidates
+      velocity_ref: 10.0 # [m/s] speed reference for velocity-scaled corridor extension
+      velocity_extension_gain: 1.0 # ratio increase gain for v / velocity_ref
+      extension_ratio_min: 1.0 # lower clamp for velocity extension ratio
+      extension_ratio_max: 2.0 # upper clamp for velocity extension ratio
     turn_return:
       enable: true # return the preferred to the lane entering the turn lane; false rejects such requests
       reject_when_next_is_turn: true # reject a shift when the segment after ego is a turn lane

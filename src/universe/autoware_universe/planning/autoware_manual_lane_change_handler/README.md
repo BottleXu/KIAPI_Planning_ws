@@ -68,6 +68,9 @@ planner replaces the segments of the same route (same UUID); `goal_pose` is not 
   `manual_lane_change_controller` README for the branch / dead-end policy).
 - The refresh is skipped while ego is inside the route and the remaining route length is larger
   than `corridor.refresh_margin`, and when the rebuilt segments are identical to the current ones.
+- While DA keep is active and turn preference is not active, the proactive refresh uses a
+  velocity-scaled ratio to increase `forward_length` and `refresh_margin`, and to shorten
+  `refresh_interval`.
 - The behavior planner receives the route through `manual_lane_change_controller` `goal_guard`,
   which moves the goal to the corridor end so that the vehicle does not stop at the original goal.
 
@@ -121,6 +124,10 @@ until the next LEFT/RIGHT request.
 | `corridor.refresh_margin`               | double | 200.0                                    | [m] corridor is refreshed only when the remaining route length is below it  |
 | `corridor.refresh_interval`             | double | 2.0                                      | [s] minimum interval between corridor refresh attempts                      |
 | `corridor.max_path_candidates`          | int    | 256                                      | maximum number of candidate paths evaluated by the corridor search          |
+| `corridor.velocity_ref`                 | double | 10.0                                     | [m/s] reference speed used for proactive velocity-scaled corridor extension |
+| `corridor.velocity_extension_gain`      | double | 1.0                                      | gain for ratio `1 + gain * (v / velocity_ref)`                             |
+| `corridor.extension_ratio_min`          | double | 1.0                                      | lower clamp of the proactive velocity extension ratio                       |
+| `corridor.extension_ratio_max`          | double | 2.0                                      | upper clamp of the proactive velocity extension ratio                       |
 | `turn_return.enable`                    | bool   | true                                     | return to the lane entering the turn lane; false rejects such requests      |
 | `turn_return.reject_when_next_is_turn`  | bool   | true                                     | reject a shift when the segment after ego is a turn lane                    |
 | `turn_return.min_distance_to_turn`      | double | 50.0                                     | [m] reject when ego is closer than this to the turn lane                    |

@@ -105,7 +105,8 @@ private:
   /// Extends the corridor only: route.goal_pose stays the user-set mission goal so that
   /// echo_back_goal_pose and arrival_checker keep agreeing with it.
   /// Returns the new segment count (0 on failure).
-  size_t rebuild_route_corridor_from_ego(LaneletRoute & route, const int64_t ego_lanelet_id);
+  size_t rebuild_route_corridor_from_ego(
+    LaneletRoute & route, const int64_t ego_lanelet_id, const double forward_length_override = 0.0);
 
   /// After a corridor rebuild, re-apply accumulated manual LEFT/RIGHT shifts to preferreds.
   bool apply_shift_number_to_route(LaneletRoute & route);
@@ -155,6 +156,7 @@ private:
   bool is_turn_preference_active() const;
   /// True while corridor/DA extension should continue (until AUTO).
   bool should_keep_corridor_extension() const;
+  double compute_corridor_extension_ratio() const;
   bool route_contains_lanelet_id(const LaneletRoute & route, const int64_t lanelet_id) const;
 
   rclcpp::Service<SetPreferredLane>::SharedPtr srv_set_preferred_lane;
@@ -194,6 +196,10 @@ private:
   double corridor_refresh_margin_{200.0};
   int64_t corridor_refresh_interval_ns_{2'000'000'000LL};
   size_t corridor_max_path_candidates_{256};
+  double corridor_velocity_ref_{10.0};
+  double corridor_velocity_extension_gain_{1.0};
+  double corridor_extension_ratio_min_{1.0};
+  double corridor_extension_ratio_max_{2.0};
   bool turn_return_enable_{true};
   bool turn_return_reject_when_next_is_turn_{true};
   double turn_return_min_distance_to_turn_{50.0};

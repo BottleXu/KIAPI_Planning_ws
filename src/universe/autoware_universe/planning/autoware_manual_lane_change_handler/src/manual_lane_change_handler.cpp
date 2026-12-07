@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <deque>
 #include <memory>
 #include <optional>
@@ -168,6 +169,10 @@ ManualLaneChangeHandler::ManualLaneChangeHandler(const rclcpp::NodeOptions & opt
     declare_parameter<double>("corridor.refresh_interval") * 1'000'000'000.0);
   corridor_max_path_candidates_ =
     static_cast<size_t>(declare_parameter<int64_t>("corridor.max_path_candidates"));
+  corridor_velocity_ref_ = declare_parameter<double>("corridor.velocity_ref");
+  corridor_velocity_extension_gain_ = declare_parameter<double>("corridor.velocity_extension_gain");
+  corridor_extension_ratio_min_ = declare_parameter<double>("corridor.extension_ratio_min");
+  corridor_extension_ratio_max_ = declare_parameter<double>("corridor.extension_ratio_max");
   turn_return_enable_ = declare_parameter<bool>("turn_return.enable");
   turn_return_reject_when_next_is_turn_ =
     declare_parameter<bool>("turn_return.reject_when_next_is_turn");
@@ -371,7 +376,7 @@ bool ManualLaneChangeHandler::is_looped_with_log(const std::vector<LaneletSegmen
 }
 
 size_t ManualLaneChangeHandler::rebuild_route_corridor_from_ego(
-  LaneletRoute & route, const int64_t ego_lanelet_id)
+  LaneletRoute & route, const int64_t ego_lanelet_id, const double forward_length_override)
 {
   if (!lanelet_exists(ego_lanelet_id)) {
     return 0;
@@ -396,7 +401,8 @@ size_t ManualLaneChangeHandler::rebuild_route_corridor_from_ego(
     }
   }
   manual_lane_change_controller::CorridorSearchParams search_params;
-  search_params.forward_length = corridor_forward_length_;
+  search_params.forward_length =
+    forward_length_override > 0.0 ? forward_length_override : corridor_forward_length_;
   search_params.max_path_candidates = corridor_max_path_candidates_;
   if (is_turn_preference_active()) {
     search_params.preferred_branch = current_branch_kind_;
@@ -465,6 +471,23 @@ bool ManualLaneChangeHandler::is_turn_preference_active() const
 bool ManualLaneChangeHandler::should_keep_corridor_extension() const
 {
   return shift_number_ != 0 || turn_preference_engaged_ || keep_corridor_extension_until_auto_;
+}
+
+double ManualLaneChangeHandler::compute_corridor_extension_ratio() const
+{
+  if (!odometry_ || !should_keep_corridor_extension() || is_turn_preference_active()) {
+    return 1.0;
+  }
+
+  const auto & linear = odometry_->twist.twist.linear;
+  const double velocity = std::hypot(linear.x, linear.y);
+  if (corridor_velocity_ref_ <= 0.0) {
+    return std::clamp(1.0, corridor_extension_ratio_min_, corridor_extension_ratio_max_);
+  }
+
+  const double raw_ratio =
+    1.0 + corridor_velocity_extension_gain_ * (velocity / corridor_velocity_ref_);
+  return std::clamp(raw_ratio, corridor_extension_ratio_min_, corridor_extension_ratio_max_);
 }
 
 bool ManualLaneChangeHandler::route_contains_lanelet_id(
@@ -569,10 +592,16 @@ void ManualLaneChangeHandler::maybe_refresh_route_corridor_for_goal()
     return;
   }
 
+  const double extension_ratio = std::max(0.1, compute_corridor_extension_ratio());
+  const double effective_forward_length = corridor_forward_length_ * extension_ratio;
+  const double effective_refresh_margin = corridor_refresh_margin_ * extension_ratio;
+  const int64_t effective_refresh_interval_ns = static_cast<int64_t>(
+    (static_cast<double>(corridor_refresh_interval_ns_) / extension_ratio));
+
   const int64_t now_ns = get_clock()->now().nanoseconds();
   if (
     last_corridor_refresh_attempt_ns_ > 0 &&
-    (now_ns - last_corridor_refresh_attempt_ns_) < corridor_refresh_interval_ns_) {
+    (now_ns - last_corridor_refresh_attempt_ns_) < effective_refresh_interval_ns) {
     return;
   }
 
@@ -586,13 +615,6 @@ void ManualLaneChangeHandler::maybe_refresh_route_corridor_for_goal()
     return;
   }
 
-  const double ego_s =
-    lanelet::utils::getArcCoordinates(preferred_lls, odometry_->pose.pose).length;
-  const double goal_s = lanelet::utils::getArcCoordinates(preferred_lls, route.goal_pose).length;
-  const bool past_goal = ego_s > goal_s + 1.0;
-  const double remaining_to_goal = goal_s - ego_s;
-  // Same horizon as rebuild_route_corridor_from_ego.
-  const bool near_goal = !past_goal && remaining_to_goal <= corridor_forward_length_;
   const double remaining_corridor =
     remaining_length_to_route_end(preferred_lls, odometry_->pose.pose);
 
@@ -658,7 +680,7 @@ void ManualLaneChangeHandler::maybe_refresh_route_corridor_for_goal()
   // Proactive refresh must use refresh_margin hysteresis. Using forward_length here republished
   // the route ~every 2s (22x set_preferred success in one run) and BPP path stopped updating.
   // LEFT/RIGHT already re-extends short corridors in process_lane_change_request.
-  const bool corridor_needs_extend = remaining_corridor <= corridor_refresh_margin_;
+  const bool corridor_needs_extend = remaining_corridor <= effective_refresh_margin;
   // Do NOT trigger on near_goal/past_goal alone. After a short corridor rebuild, goal projects
   // onto the corridor end so near_goal/past_goal stay true and thrash every refresh.
   const bool need_rebuild =
@@ -676,7 +698,8 @@ void ManualLaneChangeHandler::maybe_refresh_route_corridor_for_goal()
   }
 
 
-  const size_t rebuilt_n = rebuild_route_corridor_from_ego(route, rebuild_seed_id);
+  const size_t rebuilt_n =
+    rebuild_route_corridor_from_ego(route, rebuild_seed_id, effective_forward_length);
   last_corridor_refresh_attempt_ns_ = now_ns;
   if (rebuilt_n == 0) {
     return;
