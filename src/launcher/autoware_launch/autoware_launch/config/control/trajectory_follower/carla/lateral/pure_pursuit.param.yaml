@@ -1,0 +1,25 @@
+# CARLA-tuned Pure Pursuit (vehicle.kiapi.ioniq5).
+# Real-vehicle PP gains are too aggressive for CARLA's near-zero steer delay +
+# steer^2 / speed-dependent understeer plant → straight-line weaving.
+# Compared to the shared KIAPI PP: longer lookahead, lower velocity/error ratios.
+
+/**:
+  ros__parameters:
+    velocity_breakpoints: [2.77, 8.33, 16.66, 27.77]
+    # Lower than real (1.2~1.35): reduce lateral loop gain on fast CARLA steering
+    ld_velocity_ratio_array: [1.0, 1.05, 1.1, 1.15]
+    # Lower than real (3.6): less lookahead stretch from lateral error
+    ld_lateral_error_ratio: 2.5
+    ld_curvature_ratio: 450.0
+    long_ld_lateral_error_threshold: 0.5
+    # Longer than real ([4.35, 6, 10, 15]): damp straight-line oscillation
+    min_lookahead_distance_array: [6.0, 8.0, 12.0, 18.0]
+    max_lookahead_distance_array: [12.0, 16.0, 24.0, 30.0]
+    converged_steer_rad: 0.1
+    reverse_min_lookahead_distance: 7.0
+    prediction_ds: 0.3
+    prediction_distance_length: 21.0
+    resampling_ds: 0.1
+    curvature_calculation_distance: 4.0
+    enable_path_smoothing: false
+    path_filter_moving_ave_num: 25

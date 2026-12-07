@@ -16,6 +16,7 @@
 """Bridge Autoware vehicle interface topics and carla_simple_bridge (carla_msgs) topics."""
 
 import math
+import time
 
 from autoware_vehicle_msgs.msg import ControlModeReport
 from autoware_vehicle_msgs.msg import GearCommand
@@ -49,6 +50,7 @@ class CarlaVehicleInterface(Node):
         self.curve_ratio = np.array(
             self.declare_parameter("steering_curve_ratio", [1.0]).value
         )
+        self.steer_lpf_tau_sec = float(self.declare_parameter("steer_lpf_tau_sec", 0.20).value)
         initial_mode = self.declare_parameter("initial_control_mode", "autonomous").value
         self.control_mode = (
             ControlModeReport.MANUAL if initial_mode == "manual" else ControlModeReport.AUTONOMOUS
@@ -59,6 +61,8 @@ class CarlaVehicleInterface(Node):
         self.gear_command = GearCommand.DRIVE
         self.turn_indicators = TurnIndicatorsReport.DISABLE
         self.hazard_lights = HazardLightsReport.DISABLE
+        self._steer_filtered = 0.0
+        self._last_actuation_time = None
 
         self.pub_carla_control = self.create_publisher(CarlaEgoVehicleControl, "~/output/carla_control", 1)
         self.pub_velocity = self.create_publisher(VelocityReport, "/vehicle/status/velocity_status", 1)
@@ -91,8 +95,12 @@ class CarlaVehicleInterface(Node):
         return float(np.interp(abs(self.speed), self.curve_speed, self.curve_ratio))
 
     def tire_angle_to_steer(self, tire_angle: float) -> float:
-        normalized = abs(tire_angle) / (self.max_wheel_angle * self.steering_ratio())
-        return self.steer_sign * math.copysign(normalized ** (1.0 / self.steer_exponent), tire_angle)
+        max_a = self.max_wheel_angle * self.steering_ratio()
+        if max_a <= 1e-9:
+            return 0.0
+        n = min(abs(tire_angle) / max_a, 1.0)
+        mag = n ** (1.0 / self.steer_exponent)
+        return self.steer_sign * math.copysign(mag, tire_angle)
 
     def steer_to_tire_angle(self, steer: float) -> float:
         magnitude = self.max_wheel_angle * self.steering_ratio() * abs(steer) ** self.steer_exponent
@@ -106,7 +114,16 @@ class CarlaVehicleInterface(Node):
         out.header.stamp = self.get_clock().now().to_msg()
         out.throttle = float(np.clip(msg.actuation.accel_cmd, 0.0, 1.0))
         out.brake = float(np.clip(msg.actuation.brake_cmd, 0.0, 1.0))
-        out.steer = float(np.clip(self.tire_angle_to_steer(msg.actuation.steer_cmd), -1.0, 1.0))
+        raw_steer = float(np.clip(self.tire_angle_to_steer(msg.actuation.steer_cmd), -1.0, 1.0))
+        now = time.time()
+        if self._last_actuation_time is None:
+            self._steer_filtered = raw_steer
+        else:
+            dt = max(now - self._last_actuation_time, 1e-3)
+            alpha = dt / (self.steer_lpf_tau_sec + dt)
+            self._steer_filtered += alpha * (raw_steer - self._steer_filtered)
+        self._last_actuation_time = now
+        out.steer = float(np.clip(self._steer_filtered, -1.0, 1.0))
         out.reverse = self.gear_command in (GearCommand.REVERSE, GearCommand.REVERSE_2)
         if self.gear_command == GearCommand.PARK:
             out.throttle = 0.0

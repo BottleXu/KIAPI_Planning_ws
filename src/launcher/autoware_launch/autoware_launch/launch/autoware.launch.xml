@@ -32,6 +32,8 @@
   <arg name="launch_can_interface" default="true" description="launch KIAPI CAN nodes (requires socketcan can0)"/>
   <!-- Control -->
   <arg name="check_external_emergency_heartbeat" default="false"/>
+  <arg name="use_individual_control_param" default="false" description="load lat/lon controller params from trajectory_follower subdir"/>
+  <arg name="control_param_path_dir" default="" description="subdir under trajectory_follower when use_individual_control_param is true (e.g. carla)"/>
   <!-- Map -->
   <arg name="lanelet2_map_file" default="lanelet2_map.osm" description="lanelet2 map file name"/>
   <arg name="pointcloud_map_file" default="pointcloud_map.pcd" description="pointcloud map file name"/>
@@ -149,6 +151,10 @@
       <arg name="module_preset" value="$(var control_module_preset)"/>
       <arg name="use_sim_time" value="$(var use_sim_time)"/>
       <arg name="vehicle_model" value="$(var vehicle_model)"/>
+      <arg name="vehicle_id" value="$(var vehicle_id)"/>
+      <arg name="check_external_emergency_heartbeat" value="$(var check_external_emergency_heartbeat)"/>
+      <arg name="use_individual_control_param" value="$(var use_individual_control_param)"/>
+      <arg name="control_param_path_dir" value="$(var control_param_path_dir)"/>
     </include>
     <group if="$(var launch_can_interface)">
       <!-- CAN데이터 받아서 pub -->

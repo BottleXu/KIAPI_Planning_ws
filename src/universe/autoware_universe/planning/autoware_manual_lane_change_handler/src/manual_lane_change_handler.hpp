@@ -153,6 +153,9 @@ private:
   void maybe_clear_turn_preference_after_exit();
   std::optional<int64_t> resolve_ego_lanelet_id() const;
   bool is_turn_preference_active() const;
+  /// True while corridor/DA extension should continue (until AUTO).
+  bool should_keep_corridor_extension() const;
+  bool route_contains_lanelet_id(const LaneletRoute & route, const int64_t lanelet_id) const;
 
   rclcpp::Service<SetPreferredLane>::SharedPtr srv_set_preferred_lane;
   rclcpp::Service<SetTurnPreference>::SharedPtr srv_set_turn_preference_;
@@ -181,6 +184,8 @@ private:
   BranchKind current_branch_kind_{BranchKind::Straight};
   int64_t pending_exit_lanelet_id_{0};
   bool turn_preference_engaged_{false};
+  /// Keep extending the route corridor/DA after a turn until AUTO is pressed.
+  bool keep_corridor_extension_until_auto_{false};
   bool corridor_refresh_in_flight_{false};
   bool check_reroute_availability_{false};
   bool force_behavior_planner_on_lane_change_{false};

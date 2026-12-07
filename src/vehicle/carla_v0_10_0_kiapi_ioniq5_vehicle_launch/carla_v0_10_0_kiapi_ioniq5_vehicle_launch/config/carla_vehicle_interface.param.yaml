@@ -3,14 +3,14 @@
     # Measured front wheel angle of vehicle.kiapi.ioniq5: delta = max_wheel_angle_deg * ratio(speed) * |steer|^steer_exponent.
     # The physics max_steer_angle (32 deg) and steering_curve reported by the Python API do not match the measurements.
     max_wheel_angle_deg: 26.0
-    steer_exponent: 2.0
+    # 1.0 = linear tire<->steer (matches Autoware bicycle). Measured plant was ~steer^2, but
+    # exponent 2.0 makes d(steer)/d(tire)→∞ at 0 and caused straight-line weaving.
+    steer_exponent: 1.0
     # CARLA steer > 0 turns right, Autoware steering_tire_angle > 0 turns left.
     steer_sign: -1.0
-    # ratio = atan(wheel_base / R) / (26 deg * steer^2) from constant-radius circles on the KIAPI ring
-    # (carla_steer_map_010, lanes R = 47.4 .. 79.6 m, steer_ring/), understeer included. The lanes agree
-    # within 0.01 at every speed (a_y up to 6.3 m/s^2), so the ratio depends on the speed only.
-    # 0 km/h: carla_vehicle_info_010 circles (~1.00 up to 6.5 km/h). Interpolated linearly; held constant above the last speed.
+    # Speed-dependent understeer scale from KIAPI ring (kept). Applied as max_angle*ratio.
     steering_curve_speed_kmh: [0.0, 10.1, 15.6, 20.7, 30.4, 40.5, 50.4, 60.4, 70.3, 80.5]
     steering_curve_ratio: [1.0, 0.954, 0.919, 0.887, 0.827, 0.761, 0.706, 0.643, 0.585, 0.518]
+    steer_lpf_tau_sec: 0.20
     # "autonomous" publishes vehicle_control_cmd from Autoware, "manual" leaves the vehicle to e.g. carla_simple_teleop.
     initial_control_mode: "autonomous"

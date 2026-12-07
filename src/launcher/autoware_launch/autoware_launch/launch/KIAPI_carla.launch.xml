@@ -16,6 +16,9 @@
   <arg name="localization_mode" default="ground_truth" description="ndt: Autoware localization (needs pointcloud map), ground_truth: use /carla/ego_vehicle/odometry"/>
   <!-- Read by <sensor_model>_launch/sensing.launch.xml through the inherited launch configuration -->
   <arg name="carla_network" default="wifi" description="bridge config: wifi (wifi_ioniq5.yaml) | wired (wired_ioniq5.yaml)"/>
+  <!-- CARLA-only lat/lon params under config/control/trajectory_follower/carla/ (keeps vehicle_id for sensors) -->
+  <arg name="use_individual_control_param" default="true" description="use CARLA-tuned trajectory follower params"/>
+  <arg name="control_param_path_dir" default="carla" description="trajectory_follower subdir for lateral/longitudinal params"/>
 
   <!-- launch module preset -->
   <arg name="planning_setting" default="dual_planner" description="planning setting: rule_based / diffusion_planner / dual_planner"/>
@@ -85,6 +88,8 @@
       <arg name="pointcloud_container_name" value="$(var pointcloud_container_name)"/>
       <!-- Vehicle -->
       <arg name="vehicle_id" value="$(var vehicle_id)"/>
+      <arg name="use_individual_control_param" value="$(var use_individual_control_param)"/>
+      <arg name="control_param_path_dir" value="$(var control_param_path_dir)"/>
       <arg name="launch_vehicle_interface" value="true"/>
       <!-- carla_vehicle_interface publishes /vehicle/status/control_mode; the ADAPI publishes /api/motion/state -->
       <arg name="publish_control_mode" value="false"/>

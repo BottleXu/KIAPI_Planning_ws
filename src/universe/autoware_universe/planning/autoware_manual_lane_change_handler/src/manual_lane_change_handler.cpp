@@ -32,6 +32,7 @@ namespace autoware::manual_lane_change_handler
 
 namespace
 {
+
 std::string direction_to_string(const DIRECTION direction)
 {
   return direction == DIRECTION::MANUAL_LEFT    ? std::string("left")
@@ -441,6 +442,7 @@ size_t ManualLaneChangeHandler::rebuild_route_corridor_from_ego(
     }
   }
 
+
   route.segments = std::move(new_segments);
   route.start_pose = odometry_ ? odometry_->pose.pose : route.start_pose;
   // route.goal_pose is deliberately left untouched: the mission goal belongs to the user.
@@ -452,11 +454,33 @@ void ManualLaneChangeHandler::clear_turn_preference()
   current_branch_kind_ = BranchKind::Straight;
   pending_exit_lanelet_id_ = 0;
   turn_preference_engaged_ = false;
+  keep_corridor_extension_until_auto_ = false;
 }
 
 bool ManualLaneChangeHandler::is_turn_preference_active() const
 {
   return turn_preference_engaged_;
+}
+
+bool ManualLaneChangeHandler::should_keep_corridor_extension() const
+{
+  return shift_number_ != 0 || turn_preference_engaged_ || keep_corridor_extension_until_auto_;
+}
+
+bool ManualLaneChangeHandler::route_contains_lanelet_id(
+  const LaneletRoute & route, const int64_t lanelet_id) const
+{
+  for (const auto & seg : route.segments) {
+    if (seg.preferred_primitive.id == lanelet_id) {
+      return true;
+    }
+    for (const auto & p : seg.primitives) {
+      if (p.id == lanelet_id) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 std::optional<int64_t> ManualLaneChangeHandler::resolve_ego_lanelet_id() const
@@ -487,11 +511,15 @@ std::optional<int64_t> ManualLaneChangeHandler::resolve_ego_lanelet_id() const
 
 void ManualLaneChangeHandler::maybe_clear_turn_preference_after_exit()
 {
+  // After the chosen turn exit is passed, release only the branch selection state so the next
+  // intersection can be stepped again. Keep corridor/DA extension until AUTO is pressed.
   if (!is_turn_preference_active() || pending_exit_lanelet_id_ == 0 || !odometry_) {
     return;
   }
   if (!lanelet_exists(pending_exit_lanelet_id_)) {
-    clear_turn_preference();
+    turn_preference_engaged_ = false;
+    current_branch_kind_ = BranchKind::Straight;
+    pending_exit_lanelet_id_ = 0;
     return;
   }
 
@@ -513,9 +541,13 @@ void ManualLaneChangeHandler::maybe_clear_turn_preference_after_exit()
     }
     if (saw_exit && seg.preferred_primitive.id == *ego_id) {
       RCLCPP_INFO(
-        logger_, "Cleared turn preference after passing exit lanelet %ld.",
+        logger_,
+        "Turn exit %ld passed; branch selection cleared, corridor extension kept until AUTO.",
         pending_exit_lanelet_id_);
-      clear_turn_preference();
+      turn_preference_engaged_ = false;
+      current_branch_kind_ = BranchKind::Straight;
+      pending_exit_lanelet_id_ = 0;
+      keep_corridor_extension_until_auto_ = true;
       return;
     }
   }
@@ -533,9 +565,7 @@ void ManualLaneChangeHandler::maybe_refresh_route_corridor_for_goal()
   if (!client_->service_is_ready()) {
     return;
   }
-  if (
-    (shift_number_ == 0 && !is_turn_preference_active()) ||
-    suppress_proactive_corridor_after_auto_) {
+  if (!should_keep_corridor_extension() || suppress_proactive_corridor_after_auto_) {
     return;
   }
 
@@ -563,9 +593,8 @@ void ManualLaneChangeHandler::maybe_refresh_route_corridor_for_goal()
   const double remaining_to_goal = goal_s - ego_s;
   // Same horizon as rebuild_route_corridor_from_ego.
   const bool near_goal = !past_goal && remaining_to_goal <= corridor_forward_length_;
-  if (!past_goal && !near_goal) {
-    return;
-  }
+  const double remaining_corridor =
+    remaining_length_to_route_end(preferred_lls, odometry_->pose.pose);
 
   lanelet::ConstLanelet within_ll;
   const bool has_within =
@@ -588,25 +617,76 @@ void ManualLaneChangeHandler::maybe_refresh_route_corridor_for_goal()
     preferred_lls.begin(), preferred_lls.end(),
     [&](const lanelet::ConstLanelet & ll) { return ll.id() == ego_lanelet_id; });
 
-  // Do not reset preferred in the middle of a lateral lane change.
-  if (!ego_outside_corridor && !ego_on_preferred) {
+  // Genuine mid-LC: ego and the segment preferred are map left/right neighbors.
+  // If preferred has drifted onto another branch (not laterally adjacent), that is NOT an
+  // in-progress LC — realign from ego. Logs showed ego 121001901 stuck with shift=-1 while
+  // preferred stayed on a disconnected loop because the broad !ego_on_preferred guard blocked.
+  int64_t preferred_at_ego_seg = -1;
+  bool preferred_is_lateral_neighbor = false;
+  if (!ego_on_preferred && !ego_outside_corridor && shift_number_ != 0 && lanelet_exists(ego_lanelet_id)) {
+    for (const auto & seg : route.segments) {
+      const bool has_ego =
+        seg.preferred_primitive.id == ego_lanelet_id ||
+        std::any_of(seg.primitives.begin(), seg.primitives.end(), [&](const auto & p) {
+          return p.id == ego_lanelet_id;
+        });
+      if (!has_ego || seg.preferred_primitive.primitive_type == "area") {
+        continue;
+      }
+      preferred_at_ego_seg = seg.preferred_primitive.id;
+      if (!lanelet_exists(preferred_at_ego_seg) || preferred_at_ego_seg == ego_lanelet_id) {
+        break;
+      }
+      const auto ego_ll_ref = get_lanelet_by_id(ego_lanelet_id);
+      const auto left = route_handler_.getLeftLanelet(ego_ll_ref, true, true);
+      const auto right = route_handler_.getRightLanelet(ego_ll_ref, true, true);
+      preferred_is_lateral_neighbor =
+        (left && static_cast<int64_t>(left->id()) == preferred_at_ego_seg) ||
+        (right && static_cast<int64_t>(right->id()) == preferred_at_ego_seg);
+      break;
+    }
+  }
+
+  const bool lane_change_in_progress =
+    shift_number_ != 0 && !ego_on_preferred && !ego_outside_corridor &&
+    preferred_is_lateral_neighbor;
+
+  // Preferred on a non-adjacent / other-branch lane: rebuild from ego and re-apply shift.
+  // Skip only while a true lateral LC is in progress.
+  const bool need_preferred_realign =
+    !lane_change_in_progress && !ego_outside_corridor && !ego_on_preferred;
+  // Proactive refresh must use refresh_margin hysteresis. Using forward_length here republished
+  // the route ~every 2s (22x set_preferred success in one run) and BPP path stopped updating.
+  // LEFT/RIGHT already re-extends short corridors in process_lane_change_request.
+  const bool corridor_needs_extend = remaining_corridor <= corridor_refresh_margin_;
+  // Do NOT trigger on near_goal/past_goal alone. After a short corridor rebuild, goal projects
+  // onto the corridor end so near_goal/past_goal stay true and thrash every refresh.
+  const bool need_rebuild =
+    ego_outside_corridor || corridor_needs_extend || need_preferred_realign;
+
+  if (!need_rebuild) {
     return;
   }
 
-  // goal_pose is fixed, so past_goal / near_goal stay true after the first extension; only the
-  // distance left to the end of the (already extended) corridor decides whether to extend again.
-  if (
-    !ego_outside_corridor &&
-    remaining_length_to_route_end(preferred_lls, odometry_->pose.pose) > corridor_refresh_margin_) {
-    return;
+  // During a true lateral LC, extend along the preferred (target) lane. Otherwise seed from ego
+  // so a drifted/other-branch preferred is rebuilt around the current lane (+ shift re-apply).
+  int64_t rebuild_seed_id = ego_lanelet_id;
+  if (lane_change_in_progress && preferred_at_ego_seg > 0) {
+    rebuild_seed_id = preferred_at_ego_seg;
   }
 
-  const size_t rebuilt_n = rebuild_route_corridor_from_ego(route, ego_lanelet_id);
+
+  const size_t rebuilt_n = rebuild_route_corridor_from_ego(route, rebuild_seed_id);
   last_corridor_refresh_attempt_ns_ = now_ns;
   if (rebuilt_n == 0) {
     return;
   }
-  if (shift_number_ != 0 && !apply_shift_number_to_route(route)) {
+  // Re-apply shift ONLY when realigning a drifted preferred onto ego. If ego is already on
+  // preferred (longitudinal extend) or a lateral LC is in progress, apply_shift would push
+  // preferred one more lane away and re-enter perpetual mid-LC (log: ego_on_preferred rebuild
+  // then immediately skip_lc_in_progress with neighbor preferred).
+  const bool reapply_shift = need_preferred_realign && shift_number_ != 0;
+  if (reapply_shift && !apply_shift_number_to_route(route)) {
     RCLCPP_WARN(
       logger_, "Proactive corridor refresh skipped: failed to re-apply shift_number=%d",
       static_cast<int>(shift_number_));
@@ -628,6 +708,7 @@ void ManualLaneChangeHandler::maybe_refresh_route_corridor_for_goal()
   req->reset = false;
   req->uuid = current_route_->uuid;
 
+
   corridor_refresh_in_flight_ = true;
   client_->async_send_request(
     req, [this](rclcpp::Client<SetPreferredPrimitive>::SharedFuture future) {
@@ -636,6 +717,9 @@ void ManualLaneChangeHandler::maybe_refresh_route_corridor_for_goal()
       if (!response->status.success) {
         RCLCPP_WARN(
           logger_, "Proactive corridor refresh failed: %s", response->status.message.c_str());
+      } else {
+        // Wake BPP after corridor/DA updates (LC already selects behavior; refresh did not).
+        request_behavior_planner_for_lane_change();
       }
     });
 }
@@ -881,6 +965,7 @@ void ManualLaneChangeHandler::set_preferred_lane(
     if (reroute_result.first) {
       shift_number_ = 0;
       publish_shift_number();
+      clear_turn_preference();
       suppress_proactive_corridor_after_auto_ = true;
       request_behavior_planner_for_lane_change();
     } else {
@@ -948,14 +1033,19 @@ void ManualLaneChangeHandler::set_preferred_lane(
   set_preferred_primitive_req->uuid = current_route_->uuid;
 
   // Armed even if the mission reset fails later; cleared on an empty route and on LEFT/RIGHT.
+  // AUTO stops turn-driven DA extension; LEFT/RIGHT (and turn) may extend again.
   if (is_auto_reset) {
     suppress_proactive_corridor_after_auto_ = true;
+    keep_corridor_extension_until_auto_ = false;
   }
   if (is_manual_direction) {
     suppress_proactive_corridor_after_auto_ = false;
+    // Keep rolling DA extension until AUTO even if a same-mission route update races shift_number.
+    keep_corridor_extension_until_auto_ = true;
   }
 
   // Never block on the future here: the mission response and route callback need this executor.
+
   auto future = client_->async_send_request(
     set_preferred_primitive_req,
     [this, is_manual_direction](rclcpp::Client<SetPreferredPrimitive>::SharedFuture future) {
@@ -990,26 +1080,51 @@ void ManualLaneChangeHandler::set_turn_preference(
     return;
   }
 
-  if (!client_->wait_for_service(std::chrono::seconds(5))) {
+  // Snapshot before any tentative mutation. Failures must keep the published path and must not
+  // stop an already-running corridor/DA extension (until AUTO).
+  const BranchKind prev_branch = current_branch_kind_;
+  const int64_t prev_exit = pending_exit_lanelet_id_;
+  const bool prev_engaged = turn_preference_engaged_;
+  const bool prev_keep_extension = keep_corridor_extension_until_auto_;
+
+  const auto restore_previous = [&]() {
+    current_branch_kind_ = prev_branch;
+    pending_exit_lanelet_id_ = prev_exit;
+    turn_preference_engaged_ = prev_engaged;
+    // Never drop DA extension on turn failure.
+    keep_corridor_extension_until_auto_ =
+      prev_keep_extension || prev_engaged || keep_corridor_extension_until_auto_;
+    if (should_keep_corridor_extension()) {
+      suppress_proactive_corridor_after_auto_ = false;
+    }
+  };
+
+  const auto reject_keep_current = [&](const std::string & message) {
+    restore_previous();
+    RCLCPP_WARN(
+      logger_,
+      "Turn preference rejected (%s); keeping current path and corridor/DA extension.",
+      message.c_str());
     res->status.success = false;
-    res->status.message = "Service /planning/set_preferred_primitive not available.";
+    res->status.message = message;
+  };
+
+  if (!client_->wait_for_service(std::chrono::seconds(5))) {
+    reject_keep_current("unable to find: preferred_primitive service unavailable");
     return;
   }
   if (!current_route_ || current_route_->segments.empty()) {
-    res->status.success = false;
-    res->status.message = "No current route available.";
+    reject_keep_current("unable to find: no current route available");
     return;
   }
   if (!odometry_ || !route_handler_.getLaneletMapPtr()) {
-    res->status.success = false;
-    res->status.message = "Odometry or map is not available yet.";
+    reject_keep_current("unable to find: odometry or map unavailable");
     return;
   }
 
   const auto ego_lanelet_id_opt = resolve_ego_lanelet_id();
   if (!ego_lanelet_id_opt || !lanelet_exists(*ego_lanelet_id_opt)) {
-    res->status.success = false;
-    res->status.message = "Failed to find closest lanelet.";
+    reject_keep_current("unable to find: closest lanelet");
     return;
   }
   const int64_t ego_lanelet_id = *ego_lanelet_id_opt;
@@ -1018,15 +1133,13 @@ void ManualLaneChangeHandler::set_turn_preference(
   const auto branches = manual_lane_change_controller::list_first_intersection_branches(
     route_handler_, ego_ll, corridor_forward_length_);
   if (branches.size() != 4) {
-    res->status.success = false;
-    res->status.message = "blocked";
+    reject_keep_current("blocked");
     return;
   }
 
   size_t current_index = static_cast<size_t>(current_branch_kind_);
-  if (!branches[current_index].available) {
+  if (current_index >= branches.size() || !branches[current_index].available) {
     current_index = static_cast<size_t>(BranchKind::Straight);
-    current_branch_kind_ = BranchKind::Straight;
   }
 
   const size_t next_index =
@@ -1034,41 +1147,67 @@ void ManualLaneChangeHandler::set_turn_preference(
               : (current_index + 1) % branches.size();
   const auto & next_branch = branches[next_index];
   if (!next_branch.available) {
-    RCLCPP_WARN(
-      logger_, "Turn preference step %s blocked (target=%s).", step_left ? "LEFT" : "RIGHT",
-      manual_lane_change_controller::branch_kind_to_string(next_branch.kind));
-    res->status.success = false;
-    res->status.message = "blocked";
+    reject_keep_current("blocked");
     return;
   }
 
+  // Tentative state used only for corridor search ranking.
   current_branch_kind_ = next_branch.kind;
   pending_exit_lanelet_id_ = static_cast<int64_t>(next_branch.exit_lanelet_id);
   turn_preference_engaged_ = true;
-  suppress_proactive_corridor_after_auto_ = false;
 
   LaneletRoute route = *current_route_;
   const size_t rebuilt_n = rebuild_route_corridor_from_ego(route, ego_lanelet_id);
+
+
   if (rebuilt_n == 0) {
-    clear_turn_preference();
-    res->status.success = false;
-    res->status.message = "Failed to rebuild corridor for turn preference.";
+    reject_keep_current("unable to find: corridor rebuild failed");
     return;
   }
 
-  for (const auto & seg : route.segments) {
-    if (!lanelet_exists(seg.preferred_primitive.id)) {
-      continue;
+  // Left/Right must actually appear in the rebuilt corridor; otherwise keep the current path.
+  if (
+    next_branch.kind != BranchKind::Straight &&
+    !route_contains_lanelet_id(route, static_cast<int64_t>(next_branch.exit_lanelet_id))) {
+    // Also accept a preferred turn_direction match if the exit id differs by mapping.
+    bool found_turn = false;
+    for (const auto & seg : route.segments) {
+      if (!lanelet_exists(seg.preferred_primitive.id)) {
+        continue;
+      }
+      const auto ll = get_lanelet_by_id(seg.preferred_primitive.id);
+      const std::string turn_direction = ll.attributeOr("turn_direction", "none");
+      if (
+        (next_branch.kind == BranchKind::Left && turn_direction == "left") ||
+        (next_branch.kind == BranchKind::Right && turn_direction == "right")) {
+        pending_exit_lanelet_id_ = seg.preferred_primitive.id;
+        found_turn = true;
+        break;
+      }
     }
-    const auto ll = get_lanelet_by_id(seg.preferred_primitive.id);
-    const std::string turn_direction = ll.attributeOr("turn_direction", "none");
-    if (
-      (current_branch_kind_ == BranchKind::Left && turn_direction == "left") ||
-      (current_branch_kind_ == BranchKind::Right && turn_direction == "right")) {
-      pending_exit_lanelet_id_ = seg.preferred_primitive.id;
-      break;
+    if (!found_turn) {
+      reject_keep_current("unable to find: preferred turn direction");
+      return;
+    }
+  } else if (next_branch.kind != BranchKind::Straight) {
+    pending_exit_lanelet_id_ = static_cast<int64_t>(next_branch.exit_lanelet_id);
+    for (const auto & seg : route.segments) {
+      if (!lanelet_exists(seg.preferred_primitive.id)) {
+        continue;
+      }
+      const auto ll = get_lanelet_by_id(seg.preferred_primitive.id);
+      const std::string turn_direction = ll.attributeOr("turn_direction", "none");
+      if (
+        (next_branch.kind == BranchKind::Left && turn_direction == "left") ||
+        (next_branch.kind == BranchKind::Right && turn_direction == "right")) {
+        pending_exit_lanelet_id_ = seg.preferred_primitive.id;
+        break;
+      }
     }
   }
+
+  suppress_proactive_corridor_after_auto_ = false;
+  keep_corridor_extension_until_auto_ = true;
 
   std::vector<LaneletPrimitive> preferred;
   preferred.reserve(route.segments.size());
@@ -1145,8 +1284,10 @@ LaneChangeRequestResult ManualLaneChangeHandler::process_lane_change_request(
   if (override_direction == DIRECTION::AUTO) {
     // Outside the original route area / past the original goal is handled by a reroute in
     // set_preferred_lane() before reaching here.
+    // AUTO ends turn/lane overrides and stops the turn-driven corridor/DA extension.
     shift_number_ = 0;
     publish_shift_number();
+    clear_turn_preference();
 
     return {
       {}, {}, true, "Manual lane selection to AUTO is commanded and executed successfully."};
@@ -1214,30 +1355,26 @@ LaneChangeRequestResult ManualLaneChangeHandler::process_lane_change_request(
   }
 
   // route.goal_pose stays fixed after corridor extension, so past_goal / near_goal remain true
-  // even when the corridor already extends far ahead. Only rebuild longitudinally when the
-  // remaining corridor ahead is shorter than the required horizon.
-  const double min_corridor_horizon =
-    shift_number_ != 0 ? corridor_refresh_margin_ : corridor_forward_length_;
+  // even when the corridor already extends far ahead. Re-extend when the remaining corridor is
+  // shorter than the rebuild horizon.
+  //
+  // When DA keep is already active and the corridor was previously shortened (realign/turn
+  // rebuild ~forward_length), a later LEFT/RIGHT must rebuild again. The old rule used
+  // refresh_margin while shift!=0 and skipped at remaining≈465 (log: need_longitudinal_extension
+  // false after DA extend → LC → no extend).
+  const bool keep_da_active = should_keep_corridor_extension();
+  const bool already_short_corridor =
+    remaining_corridor < corridor_forward_length_ * 1.5;
   const bool need_longitudinal_extension =
-    (past_goal || near_goal || near_route_end) && remaining_corridor < min_corridor_horizon;
+    remaining_corridor < corridor_forward_length_ ||
+    (keep_da_active && already_short_corridor) ||
+    ((past_goal || near_goal || near_route_end) &&
+     remaining_corridor < corridor_forward_length_);
 
-  int64_t corridor_seed_id = ego_lanelet_id;
-  if (!ego_outside_corridor) {
-    const int64_t lookup_id = has_within ? static_cast<int64_t>(within_ll.id()) : ego_lanelet_id;
-    for (const auto & seg : route.segments) {
-      const bool has_lookup =
-        seg.preferred_primitive.id == lookup_id ||
-        std::any_of(seg.primitives.begin(), seg.primitives.end(), [&](const auto & p) {
-          return p.id == lookup_id;
-        });
-      if (
-        has_lookup && seg.preferred_primitive.primitive_type != "area" &&
-        lanelet_exists(seg.preferred_primitive.id)) {
-        corridor_seed_id = seg.preferred_primitive.id;
-        break;
-      }
-    }
-  }
+  // Always seed the corridor from the current lane. Seeding from a drifted preferred lane
+  // rebuilds DA around a parallel lane and keeps preferred misaligned with ego.
+  const int64_t corridor_seed_id = ego_lanelet_id;
+
 
   bool rebuilt_corridor_from_ego = false;
   const bool need_corridor_rebuild = ego_outside_corridor || need_longitudinal_extension;
