@@ -6,13 +6,14 @@
   <arg name="pointcloud_container_name" default="pointcloud_container"/>
   <arg name="launch_gnss" default="false" description="launch gnss_poser (CARLA lat/lon must match the map projector)"/>
   <arg name="carla_topic_prefix" default="/carla/ego_vehicle"/>
-  <arg name="carla_network" default="wifi" description="bridge config of kiapi_carla_bridge: wifi (010/wifi_ioniq5.yaml) | wired (010/wired_ioniq5.yaml)"/>
+  <arg name="carla_network" default="wired" description="bridge config of kiapi_carla_bridge: wifi (010/ioniq5/wifi.yaml) | wired (010/ioniq5/wired.yaml)"/>
   <arg name="vehicle_id" default="$(env VEHICLE_ID default)"/>
 
   <group>
     <!-- IMU / GNSS / camera: restamp with the sensor kit frames -->
     <node pkg="carla_v0_10_0_kiapi_ioniq5_sensor_kit_launch" exec="carla_sensor_relay" name="carla_sensor_relay" output="screen">
       <param from="$(find-pkg-share carla_v0_10_0_kiapi_ioniq5_sensor_kit_launch)/config/carla_sensor_relay.param.yaml"/>
+      <param name="camera_input_prefix" value="$(var carla_topic_prefix)"/>
       <remap from="~/input/imu" to="$(var carla_topic_prefix)/imu"/>
       <remap from="~/output/imu" to="/sensing/imu/carla/imu_raw"/>
       <remap from="~/input/gnss" to="$(var carla_topic_prefix)/gnss"/>

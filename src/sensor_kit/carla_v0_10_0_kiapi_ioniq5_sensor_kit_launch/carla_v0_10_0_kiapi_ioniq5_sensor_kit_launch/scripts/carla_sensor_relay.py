@@ -16,6 +16,8 @@
 """Relay carla_simple_bridge IMU / GNSS / camera messages with the sensor kit frame_id."""
 
 import rclpy
+from rcl_interfaces.msg import ParameterDescriptor
+from rcl_interfaces.msg import ParameterType
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
@@ -37,6 +39,18 @@ class CarlaSensorRelay(Node):
         self.add_relay(Image, "image", camera_frame_id)
         self.add_relay(CameraInfo, "camera_info", camera_frame_id)
 
+        # Extra cameras: <camera_input_prefix>/<name>/{image,camera_info}
+        #   -> <camera_output_prefix>/<name>/{image_raw,camera_info}, frame_id <name>_link_optical
+        input_prefix = self.declare_parameter("camera_input_prefix", "/carla/ego_vehicle").value
+        output_prefix = self.declare_parameter("camera_output_prefix", "/sensing/camera").value
+        camera_names = self.declare_parameter(
+            "camera_names",
+            [],
+            ParameterDescriptor(type=ParameterType.PARAMETER_STRING_ARRAY),
+        ).value
+        for name in camera_names:
+            self.add_camera_relay(name, input_prefix, output_prefix, f"{name}_link_optical")
+
     def add_relay(self, msg_type, name: str, frame_id: str):
         pub = self.create_publisher(msg_type, f"~/output/{name}", 10)
 
@@ -45,6 +59,25 @@ class CarlaSensorRelay(Node):
             pub.publish(msg)
 
         self.create_subscription(msg_type, f"~/input/{name}", callback, qos_profile_sensor_data)
+
+    def add_camera_relay(self, name: str, input_prefix: str, output_prefix: str, frame_id: str):
+        image_pub = self.create_publisher(Image, f"{output_prefix}/{name}/image_raw", 10)
+        info_pub = self.create_publisher(CameraInfo, f"{output_prefix}/{name}/camera_info", 10)
+
+        def image_callback(msg):
+            msg.header.frame_id = frame_id
+            image_pub.publish(msg)
+
+        def info_callback(msg):
+            msg.header.frame_id = frame_id
+            info_pub.publish(msg)
+
+        self.create_subscription(
+            Image, f"{input_prefix}/{name}/image", image_callback, qos_profile_sensor_data
+        )
+        self.create_subscription(
+            CameraInfo, f"{input_prefix}/{name}/camera_info", info_callback, qos_profile_sensor_data
+        )
 
 
 def main(args=None):

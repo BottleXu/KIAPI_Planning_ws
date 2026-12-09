@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://ros.org/wiki/xacro">
-  <!-- Links only: the sensor data comes from carla_simple_bridge. The link names are those of the real
-       ioniq5 sensor kit (VLS-128 velodyne_top, monocular camera, imu and gps macros). -->
+  <!-- Links only: the sensor data comes from carla_simple_bridge. rgb_front keeps camera_link /
+       camera_optical_link for Autoware traffic light; PAI surround cams use rgb_*_link. -->
   <xacro:macro name="carla_sensor_link" params="parent link calib">
     <joint name="${link}_joint" type="fixed">
       <origin
@@ -12,6 +12,17 @@
       <child link="${link}"/>
     </joint>
     <link name="${link}"/>
+  </xacro:macro>
+
+  <xacro:macro name="carla_camera_link" params="parent link calib">
+    <xacro:carla_sensor_link parent="${parent}" link="${link}" calib="${calib}"/>
+    <!-- camera_info / image are stamped in the optical frame (z forward, x right, y down) -->
+    <joint name="${link}_optical_joint" type="fixed">
+      <origin xyz="0 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+      <parent link="${link}"/>
+      <child link="${link}_optical"/>
+    </joint>
+    <link name="${link}_optical"/>
   </xacro:macro>
 
   <xacro:macro name="sensor_kit_macro" params="parent x y z roll pitch yaw">
@@ -42,14 +53,22 @@
 
     <xacro:carla_sensor_link parent="${sensor_kit_base_link}" link="gps_link" calib="${kit_calib['gps']}"/>
     <xacro:carla_sensor_link parent="${sensor_kit_base_link}" link="imu_link" calib="${kit_calib['imu_link']}"/>
-    <xacro:carla_sensor_link parent="${sensor_kit_base_link}" link="camera_link" calib="${kit_calib['camera_link']}"/>
 
-    <!-- camera_info / image are stamped in the optical frame (z forward, x right, y down) -->
+    <!-- rgb_front (traffic light): keep Autoware camera_link / camera_optical_link names -->
+    <xacro:carla_sensor_link parent="${sensor_kit_base_link}" link="camera_link" calib="${kit_calib['camera_link']}"/>
     <joint name="camera_optical_link_joint" type="fixed">
       <origin xyz="0 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
       <parent link="camera_link"/>
       <child link="camera_optical_link"/>
     </joint>
     <link name="camera_optical_link"/>
+
+    <!-- PAI surround / tele cameras from 010/ioniq5/wired.yaml -->
+    <xacro:carla_camera_link parent="${sensor_kit_base_link}" link="rgb_cross_left_link" calib="${kit_calib['rgb_cross_left_link']}"/>
+    <xacro:carla_camera_link parent="${sensor_kit_base_link}" link="rgb_front_wide_link" calib="${kit_calib['rgb_front_wide_link']}"/>
+    <xacro:carla_camera_link parent="${sensor_kit_base_link}" link="rgb_cross_right_link" calib="${kit_calib['rgb_cross_right_link']}"/>
+    <xacro:carla_camera_link parent="${sensor_kit_base_link}" link="rgb_rear_left_link" calib="${kit_calib['rgb_rear_left_link']}"/>
+    <xacro:carla_camera_link parent="${sensor_kit_base_link}" link="rgb_rear_right_link" calib="${kit_calib['rgb_rear_right_link']}"/>
+    <xacro:carla_camera_link parent="${sensor_kit_base_link}" link="rgb_front_tele_link" calib="${kit_calib['rgb_front_tele_link']}"/>
   </xacro:macro>
 </robot>

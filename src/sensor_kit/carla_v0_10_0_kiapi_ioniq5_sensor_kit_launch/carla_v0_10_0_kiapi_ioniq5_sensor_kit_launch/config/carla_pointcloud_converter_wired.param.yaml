@@ -1,11 +1,13 @@
-# Must match the sensor.lidar.ray_cast attributes of the "lidar" sensor in kiapi_carla_bridge config/010/wired_ioniq5.yaml:
-#   range 200.0, channels 128, points_per_second 1120000, upper_fov 15.0, lower_fov -25.0,
+# Must match the sensor.lidar.ray_cast attributes of the "lidar" sensor in
+# kiapi_carla_bridge config/010/ioniq5/wired.yaml:
+#   range 200.0, 128 channel_angles (-25.03 .. 15.0), points_per_second 4390000,
 #   rotation_frequency 20.0 (= 1 / fixed_delta_seconds for a full 360 deg scan), sensor_tick 0.1
+# upper_fov / lower_fov approximate the channel_angles span for ring indexing.
 /**:
   ros__parameters:
     channels: 128
     upper_fov: 15.0 # [deg]
-    lower_fov: -25.0 # [deg]
+    lower_fov: -25.03 # [deg]
     intensity_scale: 255.0 # CARLA intensity is [0, 1]; Autoware expects uint8
     frame_id: velodyne_top # replaces the bridge frame ego_vehicle/lidar
     # The vehicle.kiapi.ioniq5 mesh has the roof rack around the lidar (z 2.0 - 2.09 m, within 0.25 m) and the roof

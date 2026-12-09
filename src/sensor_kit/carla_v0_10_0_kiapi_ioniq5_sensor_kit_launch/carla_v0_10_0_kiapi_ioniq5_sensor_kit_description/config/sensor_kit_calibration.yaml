@@ -1,29 +1,76 @@
 # Sensor poses in sensor_kit_base_link (= base_link: rear axle center on the ground, ROS x forward / y left / z up).
-# Same values and link names as the real KIAPI ioniq5 (KIAPI_ioniq5 sample_sensor_kit_description and
-# individual_params/config/default/sample_sensor_kit), so perception and localization see the real TF tree.
 # carla_simple_bridge publishes its own ego_vehicle -> ego_vehicle/* frames; the sensing launch rewrites the
-# frame_id of the bridge messages to these links.
+# frame_id of the bridge messages to these links (rgb_front -> camera_optical_link for traffic light).
 #
-# The bridge sensors (kiapi_carla_bridge config/010/{wifi,wired}_ioniq5.yaml) are mounted at the same place:
+# Matched to kiapi_carla_bridge config/010/ioniq5/wired.yaml. Convert with:
 #   x_carla = x + R (R = -1.484 m, CARLA actor origin -> rear axle of vehicle.kiapi.ioniq5), y_carla = -y,
-#   z_carla = z, yaw_carla = -yaw (degrees). Change both sides together.
+#   z_carla = z, roll_carla = roll (deg), pitch_carla = -pitch (deg), yaw_carla = -yaw (deg).
+# Change both sides together.
 
 sensor_kit_base_link:
-  # rgb_front spawn_point: [-0.284, 0.0, 1.5, 0.0, 0.0, 0.0]
+  # rgb_front spawn_point: [0.416, 0.0, 1.65, 0.0, 0.0, 0.0]
   camera_link:
-    x: 1.2
+    x: 1.9
     y: 0.0
-    z: 1.5
+    z: 1.65
     roll: 0.0
     pitch: 0.0
     yaw: 0.0
-  # lidar spawn_point: [-0.284, 0.0, 2.066, 0.0, 0.0, 0.0] (= velodyne_top, 0.06611 m above this link)
+  # rgb_cross_left spawn_point: [1.109, -0.931, 1.057, 0.0, 0.759, -67.063]
+  rgb_cross_left_link:
+    x: 2.593
+    y: 0.931
+    z: 1.057
+    roll: 0.0
+    pitch: -0.01324705 # -0.759 deg
+    yaw: 1.17047016 # 67.063 deg
+  # rgb_front_wide spawn_point: [1.052, 0.039, 1.65, 0.0, 0.149, 0.823]
+  rgb_front_wide_link:
+    x: 2.536
+    y: -0.039
+    z: 1.65
+    roll: 0.0
+    pitch: -0.00260054 # -0.149 deg
+    yaw: -0.01436406 # -0.823 deg
+  # rgb_cross_right spawn_point: [1.066, 0.929, 1.044, 0.0, 0.086, 67.110]
+  rgb_cross_right_link:
+    x: 2.55
+    y: -0.929
+    z: 1.044
+    roll: 0.0
+    pitch: -0.00150098 # -0.086 deg
+    yaw: -1.17129046 # -67.110 deg
+  # rgb_rear_left spawn_point: [0.578, -1.052, 1.252, 0.0, 0.183, -152.838]
+  rgb_rear_left_link:
+    x: 2.062
+    y: 1.052
+    z: 1.252
+    roll: 0.0
+    pitch: -0.00319395 # -0.183 deg
+    yaw: 2.66752632 # 152.838 deg
+  # rgb_rear_right spawn_point: [0.571, 1.028, 1.231, 0.0, 0.764, 152.240]
+  rgb_rear_right_link:
+    x: 2.055
+    y: -1.028
+    z: 1.231
+    roll: 0.0
+    pitch: -0.01333432 # -0.764 deg
+    yaw: -2.65708925 # -152.240 deg
+  # rgb_front_tele spawn_point: [0.995, 0.127, 1.65, 0.0, 1.735, 1.819]
+  rgb_front_tele_link:
+    x: 2.479
+    y: -0.127
+    z: 1.65
+    roll: 0.0
+    pitch: -0.03028146 # -1.735 deg
+    yaw: -0.03174754 # -1.819 deg
+  # lidar spawn_point: [-0.284, 0.0, 2.095, 0.27, -1.05, 0.0] (= velodyne_top, 0.06611 m above this link)
   velodyne_top_base_link:
     x: 1.2
     y: 0.0
-    z: 2.0
-    roll: 0.0
-    pitch: 0.0
+    z: 2.02889
+    roll: 0.00471239 # 0.27 deg
+    pitch: 0.01832596 # 1.05 deg
     yaw: 0.0
   # gnss spawn_point: [-1.484, 0.0, 0.0, 0.0, 0.0, 0.0]
   gps:

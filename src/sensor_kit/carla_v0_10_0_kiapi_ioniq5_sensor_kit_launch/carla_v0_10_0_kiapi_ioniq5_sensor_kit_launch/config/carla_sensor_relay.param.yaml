@@ -5,3 +5,7 @@
     imu_frame_id: imu_link
     gnss_frame_id: gps_link
     camera_frame_id: camera_optical_link
+    # PAI surround / tele cameras of 010/ioniq5/wired.yaml: /carla/ego_vehicle/<name>/{image,camera_info}
+    #   -> /sensing/camera/<name>/{image_raw,camera_info}, frame <name>_link_optical (see URDF sensor_kit.xacro)
+    camera_names: ["rgb_cross_left", "rgb_front_wide", "rgb_cross_right",
+                   "rgb_rear_left", "rgb_rear_right", "rgb_front_tele"]

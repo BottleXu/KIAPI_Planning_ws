@@ -1,6 +1,6 @@
 # carla_v0_10_0_kiapi_ioniq5_vehicle_launch
 
-Vehicle interface for **CARLA 0.10.0** (UE5) with the ego vehicle **`vehicle.kiapi.ioniq5`**, driven through `carla_simple_bridge` (`kiapi_carla_bridge`).
+Vehicle interface for **CARLA 1.0.0** (UE5) with the ego vehicle **`vehicle.kiapi.ioniq5`**, driven through `carla_simple_bridge` (`kiapi_carla_bridge`).
 `vehicle_info.param.yaml` and `mirror.param.yaml` hold the dimensions of the real KIAPI ioniq5 (`KIAPI_ioniq5` `sample_vehicle_description`); only `max_steer_angle` is limited to what the CARLA vehicle can steer.
 
 - `carla_v0_10_0_kiapi_ioniq5_vehicle_description`: `vehicle_info.param.yaml`, `mirror.param.yaml`, URDF and the IONIQ5 mesh
@@ -23,13 +23,13 @@ Requires `carla_msgs` from [ros-carla-msgs](https://github.com/carla-simulator/r
 ## Run
 
 ```bash
-# bridge (kiapi_carla_bridge workspace): config/010/wifi_ioniq5.yaml, town KIAPI, mode.publish.select direct
+# bridge (kiapi_carla_bridge workspace): config/010/ioniq5/wifi.yaml, town KIAPI, mode.publish.select direct
 ros2 launch kiapi_carla_bridge kiapi_carla_bridge.launch.xml vehicle:=ioniq5
 
 # Autoware (workspace root): ground truth localization (default), map kiapi_260107_carla
 ./run_carla.sh
 
-# wired bridge config (wired_ioniq5.yaml: 128 ch lidar, 1920x1080 camera)
+# wired bridge config (ioniq5/wired.yaml: 128 ch lidar, 1280x720 camera)
 ./run_carla.sh carla_network:=wired
 ```
 
