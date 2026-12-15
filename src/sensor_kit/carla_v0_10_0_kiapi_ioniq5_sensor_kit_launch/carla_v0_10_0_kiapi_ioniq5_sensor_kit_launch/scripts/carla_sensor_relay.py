@@ -22,7 +22,7 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import CameraInfo
-from sensor_msgs.msg import Image
+from sensor_msgs.msg import CompressedImage
 from sensor_msgs.msg import Imu
 from sensor_msgs.msg import NavSatFix
 
@@ -36,11 +36,14 @@ class CarlaSensorRelay(Node):
 
         self.add_relay(Imu, "imu", imu_frame_id)
         self.add_relay(NavSatFix, "gnss", gnss_frame_id)
-        self.add_relay(Image, "image", camera_frame_id)
+        # Bridge publishes /image/compressed (raw /image only for rgb_front on some setups).
+        # Autoware traffic_light decompressor expects .../image_raw/compressed.
+        self.add_relay(CompressedImage, "image", camera_frame_id)
         self.add_relay(CameraInfo, "camera_info", camera_frame_id)
 
-        # Extra cameras: <camera_input_prefix>/<name>/{image,camera_info}
-        #   -> <camera_output_prefix>/<name>/{image_raw,camera_info}, frame_id <name>_link_optical
+        # Extra cameras: <camera_input_prefix>/<name>/image/compressed + camera_info
+        #   -> <camera_output_prefix>/<name>/image_raw/compressed + camera_info
+        #   frame_id <name>_link_optical
         input_prefix = self.declare_parameter("camera_input_prefix", "/carla/ego_vehicle").value
         output_prefix = self.declare_parameter("camera_output_prefix", "/sensing/camera").value
         camera_names = self.declare_parameter(
@@ -61,7 +64,9 @@ class CarlaSensorRelay(Node):
         self.create_subscription(msg_type, f"~/input/{name}", callback, qos_profile_sensor_data)
 
     def add_camera_relay(self, name: str, input_prefix: str, output_prefix: str, frame_id: str):
-        image_pub = self.create_publisher(Image, f"{output_prefix}/{name}/image_raw", 10)
+        image_pub = self.create_publisher(
+            CompressedImage, f"{output_prefix}/{name}/image_raw/compressed", 10
+        )
         info_pub = self.create_publisher(CameraInfo, f"{output_prefix}/{name}/camera_info", 10)
 
         def image_callback(msg):
@@ -73,7 +78,10 @@ class CarlaSensorRelay(Node):
             info_pub.publish(msg)
 
         self.create_subscription(
-            Image, f"{input_prefix}/{name}/image", image_callback, qos_profile_sensor_data
+            CompressedImage,
+            f"{input_prefix}/{name}/image/compressed",
+            image_callback,
+            qos_profile_sensor_data,
         )
         self.create_subscription(
             CameraInfo, f"{input_prefix}/{name}/camera_info", info_callback, qos_profile_sensor_data

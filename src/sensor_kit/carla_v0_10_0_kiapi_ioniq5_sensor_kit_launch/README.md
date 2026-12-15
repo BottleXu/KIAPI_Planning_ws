@@ -35,9 +35,9 @@ Select the matching converter parameters with `carla_network:=wired` (default, `
 |                                            | self / mirror crop box, relay                                  | `/sensing/lidar/concatenated/pointcloud`                    |
 | `/carla/ego_vehicle/imu`                   | `carla_sensor_relay` (`imu_link`), `imu_corrector`             | `/sensing/imu/carla/imu_raw`, `/sensing/imu/imu_data`       |
 | `/carla/ego_vehicle/gnss`                  | `carla_sensor_relay` (`gps_link`), `gnss_poser` (only with `launch_gnss:=true`) | `/sensing/gnss/pose_with_covariance`       |
-| `/carla/ego_vehicle/rgb_front/image`       | `carla_sensor_relay` (`camera_optical_link`)                   | `/sensing/camera/traffic_light/image_raw`                   |
+| `/carla/ego_vehicle/rgb_front/image/compressed` | `carla_sensor_relay` (`camera_optical_link`)              | `/sensing/camera/traffic_light/image_raw/compressed`        |
 | `/carla/ego_vehicle/rgb_front/camera_info` | `carla_sensor_relay` (`camera_optical_link`)                   | `/sensing/camera/traffic_light/camera_info`                 |
-| `/carla/ego_vehicle/rgb_cross_left/{image,camera_info}`, `rgb_front_wide`, `rgb_cross_right`, `rgb_rear_left`, `rgb_rear_right`, `rgb_front_tele` | `carla_sensor_relay` (`camera_names`, frame `<name>_link_optical`) | `/sensing/camera/<name>/image_raw`, `/sensing/camera/<name>/camera_info` |
+| `/carla/ego_vehicle/rgb_cross_left/{image/compressed,camera_info}`, `rgb_front_wide`, `rgb_cross_right`, `rgb_rear_left`, `rgb_rear_right`, `rgb_front_tele` | `carla_sensor_relay` (`camera_names`, frame `<name>_link_optical`) | `/sensing/camera/<name>/image_raw/compressed`, `/sensing/camera/<name>/camera_info` |
 | `/vehicle/status/velocity_status`          | `vehicle_velocity_converter`                                   | `/sensing/vehicle_velocity_converter/twist_with_covariance` |
 
 GNSS is disabled because the bridge cannot parse the KIAPI georeference (`+proj=utm +zone=52 ...`) and falls back to default latitude/longitude, which does not match the map projector of `kiapi_260107_carla`.

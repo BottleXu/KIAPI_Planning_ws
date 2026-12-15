@@ -18,8 +18,8 @@
       <remap from="~/output/imu" to="/sensing/imu/carla/imu_raw"/>
       <remap from="~/input/gnss" to="$(var carla_topic_prefix)/gnss"/>
       <remap from="~/output/gnss" to="/sensing/gnss/carla/nav_sat_fix"/>
-      <remap from="~/input/image" to="$(var carla_topic_prefix)/rgb_front/image"/>
-      <remap from="~/output/image" to="/sensing/camera/traffic_light/image_raw"/>
+      <remap from="~/input/image" to="$(var carla_topic_prefix)/rgb_front/image/compressed"/>
+      <remap from="~/output/image" to="/sensing/camera/traffic_light/image_raw/compressed"/>
       <remap from="~/input/camera_info" to="$(var carla_topic_prefix)/rgb_front/camera_info"/>
       <remap from="~/output/camera_info" to="/sensing/camera/traffic_light/camera_info"/>
     </node>
