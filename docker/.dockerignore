@@ -1,0 +1,7 @@
+# Build context is docker/ only; alpamayo comes from a named build-context.
+*
+!Dockerfile
+!.dockerignore
+!README.md
+!docker-run.sh
+!build.sh
