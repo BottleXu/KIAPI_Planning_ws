@@ -1,3 +1,74 @@
+# KIAPI Planning Workspace (Autoware v0.52)
+
+KIAPI Ioniq5용 Autoware Humble / universe **v0.52** 워크스페이스입니다.  
+Docker 이미지 `kiapi/autoware-alpamayo`로 Autoware + [Alpamayo](https://github.com/BottleXu/alpamayo-autoware)(1.5 / Super / Edge)를 다른 워크스테이션에서도 동일하게 실행할 수 있습니다.
+
+## Docker (권장)
+
+이미지는 ROS 2 Humble + CUDA + Alpamayo Python venv만 포함합니다.  
+이 워크스페이스(`install/`)는 **호스트에서 마운트**합니다. 모델 가중치는 Hugging Face 캐시 / `models` 볼륨에 둡니다.
+
+| | 크기 (대략) |
+|--|--|
+| `kiapi/autoware-alpamayo:latest` | ~39 GB |
+| 이전 `humble/autoware:261208` | ~85 GB |
+
+상세: [docker/README.md](docker/README.md)
+
+### 빌드
+
+```bash
+cd /path/to/KIAPI_Planning_ws
+
+# 로컬 alpamayo-autoware (기본: ~/autoware_resource/latest/git/alpamayo-autoware)
+./docker/build.sh
+
+# 또는 GitHub
+ALPAMAYO_CONTEXT=https://github.com/BottleXu/alpamayo-autoware.git ./docker/build.sh
+```
+
+### 실행
+
+```bash
+./docker/docker-run.sh
+
+# 다른 워크스테이션
+KIAPI_WS=/data/KIAPI_Planning_ws \
+HF_CACHE=/data/huggingface \
+MAP_DIR=/data/maps \
+AUTOWARE_DATA=/data/autoware_data \
+./docker/docker-run.sh
+```
+
+컨테이너 안에서:
+
+```bash
+source /root/KIAPI_Planning_ws/install/setup.bash
+cd "$ALPAMAYO_ROOT"
+
+# Alpamayo 2 Edge
+VENV=a2e_venv ./run_alpamayo2_edge_node.sh
+
+# Alpamayo 1.5 / 2 Super
+./run_alpamayo2_node.sh
+```
+
+`install/`이 다른 이미지(`humble/autoware:261208` 등)에서 빌드된 경우 바이너리 로드가 실패할 수 있습니다. 그때는 컨테이너에서 한 번 다시 빌드합니다:
+
+```bash
+cd /root/KIAPI_Planning_ws
+source /opt/ros/humble/setup.bash
+colcon build --symlink-install
+```
+
+### GPU VRAM
+
+- Edge: 16 GB+ 권장 (~6 GB peak)
+- 1.5: 24 GB+ 권장
+- Super: 80 GB+ (peak ~69 GB)
+
+---
+
 # KIAPI_ioniq5_1.0.8 v0.52 In-place 마이그레이션 (planning 우선)
 
 ## C. 대상 패키지 목록 (교체 후 KIAPI 경로, `src/` 기준)
@@ -90,5 +161,3 @@ planning 패키지(universe planning, core planning, tier4_planning_launch) 기�
   - `e2e_simulator.launch.xml`의 `map_path` 기본값(개인 경로)
   - 사용자 `sample_vehicle_description` 변경(내가 잘못 적용한 것이며, KIAPI `src/vehicle`을 씁니다)
 - 참고: diffusion planner는 실행 시 모델 artifact(ONNX/TensorRT)가 필요합니다. `rule_based` 기본 실행에는 영향이 없습니다.
-
----
