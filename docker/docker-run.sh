@@ -1,27 +1,27 @@
 #!/usr/bin/env bash
-# Portable launcher for kiapi/autoware-alpamayo.
+# Portable launcher via Docker Compose (see compose.yaml).
 # Autoware comes from a host-mounted KIAPI workspace; Alpamayo venvs live in the image.
 #
 # Usage:
 #   ./docker/docker-run.sh
 #   KIAPI_WS=/path/to/KIAPI_Planning_ws HF_CACHE=~/.cache/huggingface ./docker/docker-run.sh
 #   MOUNT_ALPAMAYO_SRC=1 ALPAMAYO_HOST_DIR=/path/to/alpamayo-autoware ./docker/docker-run.sh
+#   docker compose -f docker/compose.yaml run --rm autoware   # after ./docker/prepare-x11.sh
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WS_DEFAULT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
-IMAGE="${IMAGE:-kiapi/autoware-alpamayo:latest}"
-CONTAINER_NAME="${CONTAINER_NAME:-autoware_alpamayo}"
-
-KIAPI_WS="${KIAPI_WS:-${WS_DEFAULT}}"
-HF_CACHE="${HF_CACHE:-${HOME}/.cache/huggingface}"
-MAP_DIR="${MAP_DIR:-${HOME}/autoware_resource/map}"
-AUTOWARE_DATA="${AUTOWARE_DATA:-${HOME}/autoware_data}"
-MODELS_DIR="${MODELS_DIR:-${HOME}/autoware_resource/latest/git/models}"
-ALPAMAYO_HOST_DIR="${ALPAMAYO_HOST_DIR:-${HOME}/autoware_resource/latest/git/alpamayo-autoware}"
-# Set MOUNT_ALPAMAYO_SRC=1 to overlay host alpamayo sources onto the image tree (venvs stay in image).
+export IMAGE="${IMAGE:-kiapi/autoware-alpamayo:latest}"
+export CONTAINER_NAME="${CONTAINER_NAME:-autoware_alpamayo}"
+export KIAPI_WS="${KIAPI_WS:-${WS_DEFAULT}}"
+export HF_CACHE="${HF_CACHE:-${HOME}/.cache/huggingface}"
+export MAP_DIR="${MAP_DIR:-${HOME}/autoware_resource/map}"
+export AUTOWARE_DATA="${AUTOWARE_DATA:-${HOME}/autoware_data}"
+export MODELS_DIR="${MODELS_DIR:-${HOME}/autoware_resource/latest/git/models}"
+export ALPAMAYO_HOST_DIR="${ALPAMAYO_HOST_DIR:-${HOME}/autoware_resource/latest/git/alpamayo-autoware}"
+export XAUTH="${XAUTH:-/tmp/.docker.xauth}"
 MOUNT_ALPAMAYO_SRC="${MOUNT_ALPAMAYO_SRC:-0}"
 
 if [[ ! -d "${KIAPI_WS}" ]]; then
@@ -30,38 +30,21 @@ if [[ ! -d "${KIAPI_WS}" ]]; then
   exit 1
 fi
 
-# X11
-XAUTH="${XAUTH:-/tmp/.docker.xauth}"
-rm -f "${XAUTH}"
-touch "${XAUTH}"
-if command -v xauth >/dev/null 2>&1 && [[ -n "${DISPLAY:-}" ]]; then
-  xauth nlist "${DISPLAY}" | sed -e 's/^..../ffff/' | xauth -f "${XAUTH}" nmerge - || true
-  xhost + local:docker >/dev/null 2>&1 || true
-fi
+# X11 cookie for RViz / GUI
+# shellcheck source=/dev/null
+source "${SCRIPT_DIR}/prepare-x11.sh" >/dev/null
 
-MOUNTS=(
-  --volume "${KIAPI_WS}:/root/KIAPI_Planning_ws"
-  --volume "${HF_CACHE}:/root/.cache/huggingface"
-)
-
-[[ -d "${MAP_DIR}" ]] && MOUNTS+=(--volume "${MAP_DIR}:/root/autoware_resource/map")
-[[ -d "${AUTOWARE_DATA}" ]] && MOUNTS+=(--volume "${AUTOWARE_DATA}:/root/autoware_data")
-[[ -d "${MODELS_DIR}" ]] && MOUNTS+=(--volume "${MODELS_DIR}:/root/models")
-
+COMPOSE_FILES=(-f "${SCRIPT_DIR}/compose.yaml")
 if [[ "${MOUNT_ALPAMAYO_SRC}" == "1" ]]; then
   if [[ ! -d "${ALPAMAYO_HOST_DIR}" ]]; then
     echo "error: MOUNT_ALPAMAYO_SRC=1 but ALPAMAYO_HOST_DIR missing: ${ALPAMAYO_HOST_DIR}" >&2
     exit 1
   fi
-  # Bind host sources; keep image venvs visible via separate mounts.
-  MOUNTS+=(
-    --volume "${ALPAMAYO_HOST_DIR}:/opt/alpamayo/alpamayo-autoware"
-  )
+  COMPOSE_FILES+=(-f "${SCRIPT_DIR}/compose.alpamayo-src.yaml")
   echo "note: host alpamayo source mounted; image venvs are hidden unless present on host." >&2
-  echo "      Prefer unset MOUNT_ALPAMAYO_SRC to use image-baked a1_5_venv / a2e_venv." >&2
 fi
 
-echo "=== kiapi/autoware-alpamayo ==="
+echo "=== kiapi/autoware-alpamayo (compose) ==="
 echo "  image:     ${IMAGE}"
 echo "  KIAPI_WS:  ${KIAPI_WS}"
 echo "  HF_CACHE:  ${HF_CACHE}"
@@ -72,28 +55,7 @@ echo "    # Edge:  VENV=a2e_venv ./run_alpamayo2_edge_node.sh ..."
 echo "    # Super: ./run_alpamayo2_node.sh ..."
 echo "  If install/ was built on another image and binaries fail, rebuild inside the container:"
 echo "    cd /root/KIAPI_Planning_ws && colcon build --symlink-install"
-echo "==============================="
+echo "========================================"
 
-# shellcheck disable=SC2086
-docker run -it --rm \
-  --platform amd64 \
-  --privileged \
-  --name "${CONTAINER_NAME}" \
-  --workdir /root \
-  --runtime=nvidia \
-  --gpus all \
-  --ipc=host \
-  --ulimit memlock=-1 \
-  --ulimit stack=67108864 \
-  --network host \
-  --env "DISPLAY=unix${DISPLAY:-}" \
-  --env QT_X11_NO_MITSHM=1 \
-  --env "XAUTHORITY=${XAUTH}" \
-  --env HF_HOME=/root/.cache/huggingface \
-  --env AUTOWARE_WS=/root/KIAPI_Planning_ws \
-  --env ALPAMAYO_ROOT=/opt/alpamayo/alpamayo-autoware \
-  --volume /tmp/.X11-unix:/tmp/.X11-unix \
-  --volume "${XAUTH}:${XAUTH}" \
-  "${MOUNTS[@]}" \
-  "${IMAGE}" \
-  bash
+cd "${SCRIPT_DIR}"
+exec docker compose "${COMPOSE_FILES[@]}" run --rm --name "${CONTAINER_NAME}" autoware

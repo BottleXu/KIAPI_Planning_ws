@@ -1,0 +1,54 @@
+# Lean Autoware + Alpamayo
+#
+#   ./docker-run.sh
+#   # or:
+#   ./prepare-x11.sh && docker compose run --rm autoware
+#
+# Override paths via environment or a local `.env` (see `.env.example`).
+# Optional host alpamayo source overlay:
+#   docker compose -f compose.yaml -f compose.alpamayo-src.yaml run --rm autoware
+
+name: kiapi-alpamayo
+
+services:
+  autoware:
+    image: ${IMAGE:-kiapi/autoware-alpamayo:latest}
+    container_name: ${CONTAINER_NAME:-autoware_alpamayo}
+    platform: linux/amd64
+    privileged: true
+    working_dir: /root
+    network_mode: host
+    ipc: host
+    stdin_open: true
+    tty: true
+    runtime: nvidia
+    ulimits:
+      memlock: -1
+      stack: 67108864
+    environment:
+      DISPLAY: unix${DISPLAY:-}
+      QT_X11_NO_MITSHM: "1"
+      XAUTHORITY: ${XAUTH:-/tmp/.docker.xauth}
+      HF_HOME: /root/.cache/huggingface
+      AUTOWARE_WS: /root/KIAPI_Planning_ws
+      ALPAMAYO_ROOT: /opt/alpamayo/alpamayo-autoware
+    volumes:
+      # Autoware workspace (required) — default: parent of this docker/ dir
+      - ${KIAPI_WS:-..}:/root/KIAPI_Planning_ws
+      # Hugging Face model cache
+      - ${HF_CACHE:-${HOME}/.cache/huggingface}:/root/.cache/huggingface
+      # Optional host data (Docker creates the host path if missing)
+      - ${MAP_DIR:-${HOME}/autoware_resource/map}:/root/autoware_resource/map
+      - ${AUTOWARE_DATA:-${HOME}/autoware_data}:/root/autoware_data
+      - ${MODELS_DIR:-${HOME}/autoware_resource/latest/git/models}:/root/models
+      # X11
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - ${XAUTH:-/tmp/.docker.xauth}:${XAUTH:-/tmp/.docker.xauth}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    command: bash

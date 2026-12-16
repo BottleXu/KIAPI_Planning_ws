@@ -7,3 +7,4 @@
 !/src/**
 !/docker/
 !/docker/**
+/docker/local_dev_compose.yaml

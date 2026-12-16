@@ -47,32 +47,43 @@ Image contents:
 - `/opt/alpamayo/alpamayo-autoware` — sources + `a1_5_venv` (1.5/Super) + `a2e_venv` (Edge)
 - FlashAttention prebuilt wheel when available; otherwise use `accel:=off` / sdpa
 
-## Run
+## Run (Compose)
+
+`compose.yaml` is the source of truth. `docker-run.sh` prepares X11 and calls `docker compose run`.
 
 ```bash
 # Defaults: KIAPI_WS = parent of docker/, HF_CACHE = ~/.cache/huggingface
 ./docker/docker-run.sh
 
-# Other workstation
+# Other workstation — env vars or copy docker/.env.example → docker/.env
 KIAPI_WS=/data/KIAPI_Planning_ws \
 HF_CACHE=/data/huggingface \
 MAP_DIR=/data/maps \
 AUTOWARE_DATA=/data/autoware_data \
 MODELS_DIR=/data/models \
 ./docker/docker-run.sh
+
+# Direct compose (from docker/)
+cd docker
+./prepare-x11.sh
+docker compose run --rm autoware
+
+# Overlay host alpamayo sources (hides image venvs)
+MOUNT_ALPAMAYO_SRC=1 ./docker-run.sh
+# or: docker compose -f compose.yaml -f compose.alpamayo-src.yaml run --rm autoware
 ```
 
-Optional env vars for `docker-run.sh`:
+Optional env vars (also in `.env.example`):
 
 | Variable | Default | Purpose |
 |--|--|--|
 | `IMAGE` | `kiapi/autoware-alpamayo:latest` | Image tag |
 | `KIAPI_WS` | parent of `docker/` | Autoware workspace → `/root/KIAPI_Planning_ws` |
 | `HF_CACHE` | `~/.cache/huggingface` | Model download cache |
-| `MAP_DIR` | `~/autoware_resource/map` | Maps (if present) |
-| `AUTOWARE_DATA` | `~/autoware_data` | Perception artifacts (if present) |
-| `MODELS_DIR` | `~/autoware_resource/latest/git/models` | Extra models (if present) |
-| `MOUNT_ALPAMAYO_SRC` | `0` | `1` = overlay host alpamayo sources (hides image venvs) |
+| `MAP_DIR` | `~/autoware_resource/map` | Maps |
+| `AUTOWARE_DATA` | `~/autoware_data` | Perception artifacts |
+| `MODELS_DIR` | `~/autoware_resource/latest/git/models` | Extra models |
+| `MOUNT_ALPAMAYO_SRC` | `0` | `1` = use `compose.alpamayo-src.yaml` |
 
 ## Inside the container
 
@@ -110,4 +121,4 @@ colcon build --symlink-install
 1. `docker save kiapi/autoware-alpamayo:latest | gzip > alpamayo.tar.gz` (or rebuild from this `docker/`)
 2. Copy / clone `KIAPI_Planning_ws` (with `install/` or rebuild)
 3. Copy HF cache / maps / `autoware_data` as needed
-4. Run `./docker/docker-run.sh` with paths set via env vars
+4. Copy `docker/.env.example` → `docker/.env` (or export paths) and run `./docker/docker-run.sh`

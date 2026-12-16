@@ -5,3 +5,7 @@
 !README.md
 !docker-run.sh
 !build.sh
+!prepare-x11.sh
+!compose.yaml
+!compose.alpamayo-src.yaml
+!.env.example

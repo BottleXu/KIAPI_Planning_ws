@@ -27,12 +27,15 @@ cd /path/to/KIAPI_Planning_ws
 ALPAMAYO_CONTEXT=https://github.com/BottleXu/alpamayo-autoware.git ./docker/build.sh
 ```
 
-### 실행
+### 실행 (Compose)
 
 ```bash
-./docker/docker-run.sh
+./docker/docker-run.sh          # X11 준비 + docker compose run
 
-# 다른 워크스테이션
+# 직접 compose
+cd docker && ./prepare-x11.sh && docker compose run --rm autoware
+
+# 다른 워크스테이션 — env 또는 docker/.env.example → .env
 KIAPI_WS=/data/KIAPI_Planning_ws \
 HF_CACHE=/data/huggingface \
 MAP_DIR=/data/maps \
