@@ -5,8 +5,7 @@
 #   ./prepare-x11.sh && docker compose run --rm autoware
 #
 # Override paths via environment or a local `.env` (see `.env.example`).
-# Optional host alpamayo source overlay:
-#   docker compose -f compose.yaml -f compose.alpamayo-src.yaml run --rm autoware
+# KIAPI_WS and ALPAMAYO_HOST_DIR are both host mounts (venvs stay in the image).
 
 name: kiapi-alpamayo
 
@@ -28,13 +27,19 @@ services:
     environment:
       DISPLAY: unix${DISPLAY:-}
       QT_X11_NO_MITSHM: "1"
+      QT_QPA_PLATFORMTHEME: qt5ct
       XAUTHORITY: ${XAUTH:-/tmp/.docker.xauth}
       HF_HOME: /root/.cache/huggingface
       AUTOWARE_WS: /root/KIAPI_Planning_ws
-      ALPAMAYO_ROOT: /opt/alpamayo/alpamayo-autoware
+      ALPAMAYO_ROOT: /root/alpamayo-autoware
+      A1_5_VENV: /opt/alpamayo/venvs/a1_5_venv
+      A2E_VENV: /opt/alpamayo/venvs/a2e_venv
+      VENV: /opt/alpamayo/venvs/a1_5_venv
     volumes:
       # Autoware workspace (required) — default: parent of this docker/ dir
       - ${KIAPI_WS:-..}:/root/KIAPI_Planning_ws
+      # Alpamayo sources (required) — image venvs are under /opt/alpamayo/venvs
+      - ${ALPAMAYO_HOST_DIR:-${HOME}/autoware_resource/latest/git/alpamayo-autoware}:/root/alpamayo-autoware
       # Hugging Face model cache
       - ${HF_CACHE:-${HOME}/.cache/huggingface}:/root/.cache/huggingface
       # Optional host data (Docker creates the host path if missing)

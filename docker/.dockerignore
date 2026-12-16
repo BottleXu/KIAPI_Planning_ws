@@ -4,8 +4,11 @@
 !.dockerignore
 !README.md
 !docker-run.sh
+!local_dev_run.sh
 !build.sh
 !prepare-x11.sh
 !compose.yaml
-!compose.alpamayo-src.yaml
+!local_dev_compose.yaml
 !.env.example
+!qt5ct/
+!qt5ct/**

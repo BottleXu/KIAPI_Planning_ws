@@ -8,3 +8,4 @@
 !/docker/
 !/docker/**
 /docker/local_dev_compose.yaml
+/docker/local_dev_run.sh

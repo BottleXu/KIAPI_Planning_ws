@@ -21,7 +21,7 @@
   <arg name="control_param_path_dir" default="carla" description="trajectory_follower subdir for lateral/longitudinal params"/>
 
   <!-- launch module preset -->
-  <arg name="planning_setting" default="rule_based" description="planning setting: rule_based / diffusion_planner / dual_planner"/>
+  <arg name="planning_setting" default="dual_planner" description="planning setting: rule_based / diffusion_planner / dual_planner"/>
   <arg name="planning_module_preset" default="default" description="planning module preset"/>
   <arg name="control_module_preset" default="default" description="control module preset"/>
 

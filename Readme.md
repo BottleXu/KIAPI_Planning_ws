@@ -6,7 +6,8 @@ Docker 이미지 `kiapi/autoware-alpamayo`로 Autoware + [Alpamayo](https://gith
 ## Docker (권장)
 
 이미지는 ROS 2 Humble + CUDA + Alpamayo Python venv만 포함합니다.  
-이 워크스페이스(`install/`)는 **호스트에서 마운트**합니다. 모델 가중치는 Hugging Face 캐시 / `models` 볼륨에 둡니다.
+`KIAPI_Planning_ws`와 `alpamayo-autoware`는 모두 **호스트에서 마운트**합니다 (venv는 `/opt/alpamayo/venvs`).  
+모델 가중치는 Hugging Face 캐시 / `models` 볼륨에 둡니다.
 
 | | 크기 (대략) |
 |--|--|
@@ -20,7 +21,7 @@ Docker 이미지 `kiapi/autoware-alpamayo`로 Autoware + [Alpamayo](https://gith
 ```bash
 cd /path/to/KIAPI_Planning_ws
 
-# 로컬 alpamayo-autoware (기본: ~/autoware_resource/latest/git/alpamayo-autoware)
+# 로컬 alpamayo-autoware (빌드 시 venv 의존성 설치용)
 ./docker/build.sh
 
 # 또는 GitHub
@@ -31,16 +32,10 @@ ALPAMAYO_CONTEXT=https://github.com/BottleXu/alpamayo-autoware.git ./docker/buil
 
 ```bash
 ./docker/docker-run.sh          # X11 준비 + docker compose run
-
-# 직접 compose
-cd docker && ./prepare-x11.sh && docker compose run --rm autoware
+./docker/local_dev_run.sh       # + Cursor plans 마운트
 
 # 다른 워크스테이션 — env 또는 docker/.env.example → .env
-KIAPI_WS=/data/KIAPI_Planning_ws \
-HF_CACHE=/data/huggingface \
-MAP_DIR=/data/maps \
-AUTOWARE_DATA=/data/autoware_data \
-./docker/docker-run.sh
+KIAPI_WS=/data/KIAPI_Planning_ws ALPAMAYO_HOST_DIR=/data/alpamayo-autoware HF_CACHE=/data/huggingface MAP_DIR=/data/maps AUTOWARE_DATA=/data/autoware_data ./docker/docker-run.sh
 ```
 
 컨테이너 안에서:
@@ -50,7 +45,7 @@ source /root/KIAPI_Planning_ws/install/setup.bash
 cd "$ALPAMAYO_ROOT"
 
 # Alpamayo 2 Edge
-VENV=a2e_venv ./run_alpamayo2_edge_node.sh
+VENV=$A2E_VENV ./run_alpamayo2_edge_node.sh
 
 # Alpamayo 1.5 / 2 Super
 ./run_alpamayo2_node.sh
