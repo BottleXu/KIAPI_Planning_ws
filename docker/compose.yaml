@@ -24,6 +24,10 @@ services:
     ulimits:
       memlock: -1
       stack: 67108864
+      # Match host interactive shells; 1024 open-files throttles DDS sockets under load
+      nofile:
+        soft: 1048576
+        hard: 1048576
     environment:
       DISPLAY: unix${DISPLAY:-}
       QT_X11_NO_MITSHM: "1"
@@ -35,6 +39,9 @@ services:
       A1_5_VENV: /opt/alpamayo/venvs/a1_5_venv
       A2E_VENV: /opt/alpamayo/venvs/a2e_venv
       VENV: /opt/alpamayo/venvs/a1_5_venv
+      # Must match CARLA bridge RMW. 261208 often left RMW unset (FastDDS); set explicitly for LAN.
+      RMW_IMPLEMENTATION: rmw_cyclonedds_cpp
+      CYCLONEDDS_URI: file:///root/autoware_cyclonedds/cyclonedds.xml
     volumes:
       # Autoware workspace (required) — default: parent of this docker/ dir
       - ${KIAPI_WS:-..}:/root/KIAPI_Planning_ws
@@ -46,6 +53,8 @@ services:
       - ${MAP_DIR:-${HOME}/autoware_resource/map}:/root/autoware_resource/map
       - ${AUTOWARE_DATA:-${HOME}/autoware_data}:/root/autoware_data
       - ${MODELS_DIR:-${HOME}/autoware_resource/latest/git/models}:/root/models
+      # CycloneDDS config from humble/autoware:261208
+      - ./autoware_cyclonedds:/root/autoware_cyclonedds:ro
       # X11
       - /tmp/.X11-unix:/tmp/.X11-unix
       - ${XAUTH:-/tmp/.docker.xauth}:${XAUTH:-/tmp/.docker.xauth}

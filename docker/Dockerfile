@@ -99,6 +99,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY qt5ct/qt5ct.conf /root/.config/qt5ct/qt5ct.conf
 COPY qt5ct/rviz_dark.qss /root/.config/qt5ct/rviz_dark.qss
 
+# CycloneDDS from humble/autoware:261208 (lo + docker0). Compose may remount the same file.
+COPY autoware_cyclonedds/cyclonedds.xml /root/autoware_cyclonedds/cyclonedds.xml
+ENV RMW_IMPLEMENTATION=rmw_cyclonedds_cpp \
+    CYCLONEDDS_URI=file:///root/autoware_cyclonedds/cyclonedds.xml
+
 RUN mkdir -p /root/KIAPI_Planning_ws /root/alpamayo-autoware \
       /root/.cache/huggingface /root/models \
     && printf '%s\n' \
@@ -107,7 +112,22 @@ RUN mkdir -p /root/KIAPI_Planning_ws /root/alpamayo-autoware \
       'if [ -f "${AUTOWARE_WS}/install/setup.bash" ]; then source "${AUTOWARE_WS}/install/setup.bash"; fi' \
       'unset QT_STYLE_OVERRIDE' \
       'export QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-qt5ct}"' \
-      'export ALPAMAYO_ROOT AUTOWARE_WS HF_HOME A1_5_VENV A2E_VENV VENV QT_QPA_PLATFORMTHEME' \
+      'export RMW_IMPLEMENTATION="${RMW_IMPLEMENTATION:-rmw_cyclonedds_cpp}"' \
+      'export CYCLONEDDS_URI="${CYCLONEDDS_URI:-file:///root/autoware_cyclonedds/cyclonedds.xml}"' \
+      '# Autoware DDS sysctl + lo multicast (needs --privileged / NET_ADMIN):' \
+      '# https://autowarefoundation.github.io/autoware-documentation/main/installation/additional-settings-for-developers/network-configuration/dds-settings/' \
+      'if [ "$(id -u)" = "0" ]; then' \
+      '  ip link set lo multicast on 2>/dev/null || true' \
+      '  if [ -w /proc/sys/net/core/rmem_max ]; then' \
+      '    sysctl -q -w net.core.rmem_max=2147483647 \' \
+      '      net.ipv4.ipfrag_time=3 \' \
+      '      net.ipv4.ipfrag_high_thresh=134217728 2>/dev/null || true' \
+      '    # Extra TX buffers (not in Autoware docs; helps dense LiDAR publish)' \
+      '    sysctl -q -w net.core.rmem_default=16777216 \' \
+      '      net.core.wmem_max=2147483647 net.core.wmem_default=16777216 2>/dev/null || true' \
+      '  fi' \
+      'fi' \
+      'export ALPAMAYO_ROOT AUTOWARE_WS HF_HOME A1_5_VENV A2E_VENV VENV QT_QPA_PLATFORMTHEME RMW_IMPLEMENTATION CYCLONEDDS_URI' \
       'cd "${ALPAMAYO_ROOT}" 2>/dev/null || true' \
       > /root/.alpamayo_env.bash \
     && echo 'source /root/.alpamayo_env.bash' >> /root/.bashrc

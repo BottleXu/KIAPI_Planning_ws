@@ -42,6 +42,8 @@ Image contents:
 - `qt5ct` + dark palette (`QT_QPA_PLATFORMTHEME=qt5ct`; do not set `QT_STYLE_OVERRIDE`)
 - Fallback QSS: `rviz2 --stylesheet /root/.config/qt5ct/rviz_dark.qss`
 - `python3-geopandas` / `python3-shapely` for `kiapi_hdmap`
+- CycloneDDS: `docker/autoware_cyclonedds/cyclonedds.xml`; `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp`
+- Autoware DDS sysctl on start (`rmem_max`, `ipfrag_time`, `ipfrag_high_thresh`, `lo` multicast) + TX `wmem_*`
 
 ## Run (Compose)
 
