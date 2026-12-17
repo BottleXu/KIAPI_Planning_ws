@@ -195,13 +195,16 @@ bool ObstacleStop::modify_trajectory(TrajectoryPoints & traj_points, const Input
   utils::obstacle_stop::trim_trajectory_and_remove_duplicates(trajectory);
   if (trajectory.size() < 2) return false;
 
-  if (!is_trajectory_modification_required(trajectory, input)) return false;
+  if (!is_trajectory_modification_required(trajectory, input)) {
+    return false;
+  }
 
   if (!nearest_collision_point_) return false;
 
   traj_points = std::move(trajectory);
 
-  return set_stop_point(traj_points, input);
+  const bool inserted = set_stop_point(traj_points, input);
+  return inserted;
 }
 
 bool ObstacleStop::set_stop_point(TrajectoryPoints & traj_points, const InputData & input)

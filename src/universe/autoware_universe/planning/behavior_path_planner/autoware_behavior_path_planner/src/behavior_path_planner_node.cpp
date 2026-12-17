@@ -432,9 +432,9 @@ void BehaviorPathPlannerNode::run()
         get_logger(), "Preferred primitives updated on same uuid route. Resetting modules.");
       planner_manager_->reset();
       planner_manager_->resetCurrentRouteLanelet(planner_data_);
-      // Drop the previous path so getPath() cannot keep republishing the old geometry after a
-      // turn/preferred change (empty module output used to fall back to prev_output_path).
-      planner_data_->prev_output_path = std::make_shared<PathWithLaneId>();
+      // Keep prev_output until modules emit a new non-empty path. Clearing it immediately made
+      // getPath() empty → BPP stopped publishing and selector went stale after preferred/turn.
+      pending_preferred_path_replace_ = true;
     }
     prev_preferred_lane_ids_ = std::move(current_preferred_lane_ids);
   }
@@ -452,6 +452,10 @@ void BehaviorPathPlannerNode::run()
   // path handling
   const auto path = getPath(output, planner_data_);
   path->header.stamp = stamp;
+  if (pending_preferred_path_replace_ && !output.path.points.empty()) {
+    // Module produced a post-preferred path; subsequent empty outputs must not revive older geom.
+    pending_preferred_path_replace_ = false;
+  }
   // update planner data
   planner_data_->prev_output_path = path;
 

@@ -93,9 +93,32 @@ bool LaneChangeInterface::isExecutionRequested() const
   return true;
 }
 
+bool LaneChangeInterface::should_force_preferred_lane_change() const
+{
+  if (module_type_->isAbortState() || !module_type_->isValidPath()) {
+    return false;
+  }
+  if (module_type_->isSafe()) {
+    return false;
+  }
+  const auto & current_lanes = module_type_->get_current_lanes();
+  if (current_lanes.empty()) {
+    return false;
+  }
+  const auto route_handler = module_type_->getRouteHandler();
+  if (!route_handler) {
+    return false;
+  }
+  // Preferred lane is not the current lane → operator/manual SetPreferredLane needs LC trajectory.
+  return route_handler->getNumLaneToPreferredLane(current_lanes.back()) != 0;
+}
+
 bool LaneChangeInterface::isExecutionReady() const
 {
-  return module_type_->isSafe() && !module_type_->isAbortState();
+  if (module_type_->isAbortState()) {
+    return false;
+  }
+  return module_type_->isSafe() || should_force_preferred_lane_change();
 }
 
 void LaneChangeInterface::updateData()
@@ -268,6 +291,9 @@ bool LaneChangeInterface::canTransitSuccessState()
 bool LaneChangeInterface::canTransitFailureState()
 {
   const auto force_activated = std::invoke([&]() {
+    if (should_force_preferred_lane_change()) {
+      return true;
+    }
     if (!is_rtc_force_activated()) {
       return false;
     }

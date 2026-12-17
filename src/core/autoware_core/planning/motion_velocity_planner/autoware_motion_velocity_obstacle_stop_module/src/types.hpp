@@ -125,6 +125,7 @@ struct PointcloudStopCandidate
   autoware::signal_processing::LowpassFilter1d vel_lpf{0.0};
   rclcpp::Time latest_collision_pointcloud_time;
   CollisionPointWithDist latest_collision_point;
+  size_t hit_count{1};  // consecutive/associated collision updates (debounce)
 };
 
 struct PolygonParam

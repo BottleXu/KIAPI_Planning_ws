@@ -132,6 +132,9 @@ private:
   LaneletMapBin::ConstSharedPtr map_ptr_{nullptr};
   LaneletRoute::ConstSharedPtr route_ptr_{nullptr};
   std::vector<int64_t> prev_preferred_lane_ids_{};
+  // After preferred-lane change, keep serving prev_output until a new non-empty module path
+  // arrives so BPP does not stop publishing (selector stale). Drop stale prev once replaced.
+  bool pending_preferred_path_replace_{false};
   bool has_received_map_{false};
   bool has_received_route_{false};
 

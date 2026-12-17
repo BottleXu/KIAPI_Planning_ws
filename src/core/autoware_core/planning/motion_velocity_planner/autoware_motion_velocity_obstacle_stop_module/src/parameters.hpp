@@ -215,6 +215,8 @@ struct PointcloudSegmentationParam
   {
     double margin_from_bottom{};
     double margin_from_top{};
+    // Reject PCD points closer to the trajectory height than this (filters ground/low curb).
+    double min_height_from_trajectory{};
   } height_margin;
 
   PointcloudSegmentationParam() = default;
@@ -243,6 +245,8 @@ struct PointcloudSegmentationParam
       get_or_declare_parameter<double>(node, ns + "height_margin.margin_from_bottom");
     height_margin.margin_from_top =
       get_or_declare_parameter<double>(node, ns + "height_margin.margin_from_top");
+    height_margin.min_height_from_trajectory =
+      get_or_declare_parameter<double>(node, ns + "height_margin.min_height_from_trajectory");
   }
 };
 

@@ -120,3 +120,4 @@
         height_margin:
           margin_from_top: 0.5 # [m] margin from the top of the ego vehicle
           margin_from_bottom: 0.5 # [m] margin from the bottom of the ego vehicle
+          min_height_from_trajectory: 0.0 # [m] override in launch config for KIAPI

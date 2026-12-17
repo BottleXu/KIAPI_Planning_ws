@@ -106,6 +106,10 @@ protected:
 
   bool canTransitFailureState() override;
 
+  // When preferred is not on the current lane and a geometrically valid LC path exists, allow
+  // execution even if RSS marks it unsafe (RTC auto_mode would otherwise block forever).
+  bool should_force_preferred_lane_change() const;
+
   ModuleStatus setInitState() const override { return ModuleStatus::WAITING_APPROVAL; };
 
   void updateRTCStatus(

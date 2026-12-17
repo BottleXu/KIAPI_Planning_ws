@@ -172,14 +172,15 @@ Candidate evaluate(
 
 bool is_better(const Candidate & a, const Candidate & b, const bool prefer_branch)
 {
+  // Turn preference must beat a longer straight path that merely reaches forward_length.
+  if (prefer_branch && a.matches_preferred_branch != b.matches_preferred_branch) {
+    return a.matches_preferred_branch;
+  }
   if (a.reached != b.reached) {
     return a.reached;
   }
   if (!a.reached && std::abs(a.length - b.length) > 1e-3) {
     return a.length > b.length;
-  }
-  if (prefer_branch && a.matches_preferred_branch != b.matches_preferred_branch) {
-    return a.matches_preferred_branch;
   }
   // When a first-intersection direction is requested, keep later intersections Straight:
   // minimize extra_turns before route_overlap so an old route bend past the first junction
@@ -364,7 +365,9 @@ std::vector<CorridorStep> search_corridor(
   const auto without_lane_change = find_best_candidate(
     route_handler, start, ego_offset, route_lanelet_ids, params, false, preferred_exit);
   std::optional<Candidate> best = without_lane_change;
-  if (!best || !best->reached) {
+  // When a branch is preferred, always also score lane-change paths. Otherwise a long straight
+  // "reached" candidate hides the preferred exit that is only reachable with a lane change.
+  if (!best || !best->reached || preferred_exit.has_value()) {
     const auto with_lane_change = find_best_candidate(
       route_handler, start, ego_offset, route_lanelet_ids, params, true, preferred_exit);
     if (with_lane_change &&

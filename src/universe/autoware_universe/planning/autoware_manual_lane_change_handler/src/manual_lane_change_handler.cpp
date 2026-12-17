@@ -34,7 +34,6 @@ namespace autoware::manual_lane_change_handler
 namespace
 {
 
-
 std::string direction_to_string(const DIRECTION direction)
 {
   return direction == DIRECTION::MANUAL_LEFT    ? std::string("left")
@@ -449,7 +448,6 @@ size_t ManualLaneChangeHandler::rebuild_route_corridor_from_ego(
     }
   }
 
-
   route.segments = std::move(new_segments);
   route.start_pose = odometry_ ? odometry_->pose.pose : route.start_pose;
   // route.goal_pose is deliberately left untouched: the mission goal belongs to the user.
@@ -697,7 +695,6 @@ void ManualLaneChangeHandler::maybe_refresh_route_corridor_for_goal()
   if (lane_change_in_progress && preferred_at_ego_seg > 0) {
     rebuild_seed_id = preferred_at_ego_seg;
   }
-
 
   const size_t rebuilt_n =
     rebuild_route_corridor_from_ego(route, rebuild_seed_id, effective_forward_length);
@@ -1187,18 +1184,23 @@ void ManualLaneChangeHandler::set_turn_preference(
   LaneletRoute route = *current_route_;
   const size_t rebuilt_n = rebuild_route_corridor_from_ego(route, ego_lanelet_id);
 
-
   if (rebuilt_n == 0) {
     reject_keep_current("unable to find: corridor rebuild failed");
     return;
   }
 
-  // Left/Right must actually appear in the rebuilt corridor; otherwise keep the current path.
-  if (
-    next_branch.kind != BranchKind::Straight &&
-    !route_contains_lanelet_id(route, static_cast<int64_t>(next_branch.exit_lanelet_id))) {
-    // Also accept a preferred turn_direction match if the exit id differs by mapping.
-    bool found_turn = false;
+  // Left/Right must be on the preferred centerline, not merely a lateral primitive in the
+  // corridor area. route_contains_lanelet_id() also matches laterals and caused false accepts
+  // where the vehicle kept going straight.
+  const auto preferred_has_exit = [&](const int64_t lanelet_id) {
+    for (const auto & seg : route.segments) {
+      if (seg.preferred_primitive.id == lanelet_id) {
+        return true;
+      }
+    }
+    return false;
+  };
+  const auto find_preferred_turn_lanelet = [&]() -> std::optional<int64_t> {
     for (const auto & seg : route.segments) {
       if (!lanelet_exists(seg.preferred_primitive.id)) {
         continue;
@@ -1208,29 +1210,24 @@ void ManualLaneChangeHandler::set_turn_preference(
       if (
         (next_branch.kind == BranchKind::Left && turn_direction == "left") ||
         (next_branch.kind == BranchKind::Right && turn_direction == "right")) {
-        pending_exit_lanelet_id_ = seg.preferred_primitive.id;
-        found_turn = true;
-        break;
+        return seg.preferred_primitive.id;
       }
     }
-    if (!found_turn) {
+    return std::nullopt;
+  };
+
+  if (next_branch.kind != BranchKind::Straight) {
+    const int64_t exit_id = static_cast<int64_t>(next_branch.exit_lanelet_id);
+    if (preferred_has_exit(exit_id)) {
+      pending_exit_lanelet_id_ = exit_id;
+      if (const auto turn_ll = find_preferred_turn_lanelet()) {
+        pending_exit_lanelet_id_ = *turn_ll;
+      }
+    } else if (const auto turn_ll = find_preferred_turn_lanelet()) {
+      pending_exit_lanelet_id_ = *turn_ll;
+    } else {
       reject_keep_current("unable to find: preferred turn direction");
       return;
-    }
-  } else if (next_branch.kind != BranchKind::Straight) {
-    pending_exit_lanelet_id_ = static_cast<int64_t>(next_branch.exit_lanelet_id);
-    for (const auto & seg : route.segments) {
-      if (!lanelet_exists(seg.preferred_primitive.id)) {
-        continue;
-      }
-      const auto ll = get_lanelet_by_id(seg.preferred_primitive.id);
-      const std::string turn_direction = ll.attributeOr("turn_direction", "none");
-      if (
-        (next_branch.kind == BranchKind::Left && turn_direction == "left") ||
-        (next_branch.kind == BranchKind::Right && turn_direction == "right")) {
-        pending_exit_lanelet_id_ = seg.preferred_primitive.id;
-        break;
-      }
     }
   }
 
@@ -1406,7 +1403,6 @@ LaneChangeRequestResult ManualLaneChangeHandler::process_lane_change_request(
   // Always seed the corridor from the current lane. Seeding from a drifted preferred lane
   // rebuilds DA around a parallel lane and keeps preferred misaligned with ego.
   const int64_t corridor_seed_id = ego_lanelet_id;
-
 
   bool rebuilt_corridor_from_ego = false;
   const bool need_corridor_rebuild = ego_outside_corridor || need_longitudinal_extension;

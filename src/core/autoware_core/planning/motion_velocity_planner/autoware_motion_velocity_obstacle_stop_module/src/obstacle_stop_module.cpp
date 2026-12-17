@@ -25,10 +25,12 @@
 #include <autoware_utils_rclcpp/parameter.hpp>
 #include <autoware_utils_uuid/uuid_helper.hpp>
 #include <autoware_utils_visualization/marker_helper.hpp>
+#include <tf2/utils.h>
 
 #include <autoware_perception_msgs/msg/detail/shape__struct.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <limits>
 #include <map>
@@ -274,6 +276,7 @@ std::optional<CollisionPointWithDist> ObstacleStopModule::get_nearest_collision_
         const auto obstacle_point = autoware::motion_velocity_planner::utils::to_geometry_point(
           pointcloud_ptr->at(point_index));
         if (
+          obstacle_point.z - traj_height < height_margin.min_height_from_trajectory ||
           obstacle_point.z - traj_height < -height_margin.margin_from_bottom ||
           obstacle_point.z - traj_height >
             vehicle_info.max_height_offset_m + height_margin.margin_from_top) {
@@ -356,8 +359,6 @@ std::vector<StopObstacle> ObstacleStopModule::filter_stop_obstacle_for_predicted
                                     object->get_lat_vel_relative_to_traj(traj_points) *
                                       filtering_params.outside_obstacle.estimation_time_horizon,
                                     0.0)) {
-      const auto obj_uuid_str =
-        autoware_utils_uuid::to_hex_string(object->predicted_object.object_id);
       RCLCPP_DEBUG(
         logger_,
         "[Stop] Ignore obstacle (%s) since the rough lateral distance to the trajectory is too "
@@ -443,6 +444,7 @@ void ObstacleStopModule::upsert_pointcloud_stop_candidates(
       }
       stop_candidate->latest_collision_point = nearest_collision_point;
       stop_candidate->latest_collision_pointcloud_time = latest_point_cloud_time;
+      stop_candidate->hit_count += 1;
 
       std::sort(
         pointcloud_stop_candidates.begin(), pointcloud_stop_candidates.end(),
@@ -457,6 +459,7 @@ void ObstacleStopModule::upsert_pointcloud_stop_candidates(
   new_stop_candidate.latest_collision_point = nearest_collision_point;
   new_stop_candidate.latest_collision_pointcloud_time = latest_point_cloud_time;
   new_stop_candidate.vel_lpf.setGain(vel_params.lpf_gain);
+  new_stop_candidate.hit_count = 1;
   pointcloud_stop_candidates.push_back(new_stop_candidate);
 }
 
@@ -520,37 +523,44 @@ std::vector<StopObstacle> ObstacleStopModule::filter_stop_obstacle_for_point_clo
 
   // pick stop_obstacle from candidates
   std::vector<StopObstacle> stop_obstacles;
+  const bool use_estimated_velocity =
+    pointcloud_segmentation_param_.velocity_estimation.use_estimated_velocity;
+  // Debounce one-shot noise (CARLA ground/curb points): require a few associated hits when not
+  // using the velocity LPF warm-up. Keeps lane-change recovery fast (~0.2-0.3s) without
+  // stopping for a single spurious in-polygon point.
+  constexpr size_t min_hits_without_velocity_estimation = 3;
   for (const auto & stop_candidate : pointcloud_stop_candidates) {
-    if (!stop_candidate.vel_lpf.getValue().has_value()) {
+    const bool has_vel = stop_candidate.vel_lpf.getValue().has_value();
+    if (!has_vel && use_estimated_velocity) {
       continue;
     }
+    if (!has_vel && stop_candidate.hit_count < min_hits_without_velocity_estimation) {
+      continue;
+    }
+    const double obstacle_velocity = has_vel ? *stop_candidate.vel_lpf.getValue() : 0.0;
 
     const double time_delay =
       (clock_->now() - stop_candidate.latest_collision_pointcloud_time).seconds();
     const double time_compensated_dist_to_collide =
-      stop_candidate.latest_collision_point.dist_to_collide +
-      *stop_candidate.vel_lpf.getValue() * time_delay;
+      stop_candidate.latest_collision_point.dist_to_collide + obstacle_velocity * time_delay;
 
-    const bool use_estimated_velocity =
-      pointcloud_segmentation_param_.velocity_estimation.use_estimated_velocity;
     if (
       !use_estimated_velocity ||
-      *stop_candidate.vel_lpf.getValue() <
-        stop_planning_param_.obstacle_velocity_threshold_enter_fixed_stop) {
+      obstacle_velocity < stop_planning_param_.obstacle_velocity_threshold_enter_fixed_stop) {
       stop_obstacles.emplace_back(
         stop_candidate.latest_collision_pointcloud_time,
-        StopObstacleClassification{StopObstacleClassification::Type::POINTCLOUD},
-        stop_candidate.vel_lpf.getValue().value(), stop_candidate.latest_collision_point.point,
-        time_compensated_dist_to_collide, polygon_param);
+        StopObstacleClassification{StopObstacleClassification::Type::POINTCLOUD}, obstacle_velocity,
+        stop_candidate.latest_collision_point.point, time_compensated_dist_to_collide,
+        polygon_param);
     } else if (stop_planning_param_.rss_params.use_rss_stop) {
       const auto braking_dist = calc_braking_dist_along_trajectory(
-        StopObstacleClassification::Type::POINTCLOUD, *stop_candidate.vel_lpf.getValue(),
+        StopObstacleClassification::Type::POINTCLOUD, obstacle_velocity,
         stop_planning_param_.rss_params);
       stop_obstacles.emplace_back(
         stop_candidate.latest_collision_pointcloud_time,
-        StopObstacleClassification{StopObstacleClassification::Type::POINTCLOUD},
-        stop_candidate.vel_lpf.getValue().value(), stop_candidate.latest_collision_point.point,
-        time_compensated_dist_to_collide, polygon_param, braking_dist);
+        StopObstacleClassification{StopObstacleClassification::Type::POINTCLOUD}, obstacle_velocity,
+        stop_candidate.latest_collision_point.point, time_compensated_dist_to_collide, polygon_param,
+        braking_dist);
       RCLCPP_DEBUG(
         logger_,
         "|_PC_| total_dist: %2.5f, raw_dist: %2.5f, time_compensated dist: %2.5f, "
