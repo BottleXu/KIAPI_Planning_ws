@@ -1,0 +1,6 @@
+# CARLA bridge camera: bypass sensing relay, so restamp frame_id to the sensor-kit optical link.
+/**:
+  ros__parameters:
+    use_sensor_qos: true
+    width: 800
+    override_frame_id: camera_optical_link

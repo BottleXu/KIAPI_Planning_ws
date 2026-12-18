@@ -4,16 +4,22 @@
      The sensor poses and vehicle dimensions are those of the real vehicle (sample_sensor_kit / sample_vehicle). -->
 <launch>
   <!-- Essential parameters -->
-  <!-- ./map_data holds the real-vehicle map_projector_info.yaml; the lanelet2 map has no local_x/local_y,
-       so the CARLA world only lines up with a map whose projector origin is the CARLA map origin -->
-  <!-- <arg name="map_path" default="$(env HOME)/autoware_resource/map/kiapi_260107_carla" description="point cloud and lanelet2 map directory path"/> -->
-  <arg name="map_path" default="./map_data" description="point cloud and lanelet2 map directory path"/>
+  <!-- kiapi_260107_carla map_projector origin matches the CARLA map origin (enables GNSS).
+       ./map_data uses the real-vehicle KIAPI origin and does not line up with CARLA lat/lon. -->
+  <arg name="map_path" default="$(env HOME)/autoware_resource/map/kiapi_260107_extended" description="point cloud and lanelet2 map directory path"/>
+  <!-- <arg name="map_path" default="$(env HOME)/autoware_resource/map/kiapi_260107" description="point cloud and lanelet2 map directory path"/> -->
+  <!-- <arg name="map_path" default="./map_data" description="point cloud and lanelet2 map directory path"/> -->
   <!-- <arg name="map_path" default="$(env HOME)/autoware_resource/map/kiapi_260107_extended" description="point cloud and lanelet2 map directory path"/> -->
   <arg name="vehicle_model" default="carla_v0_10_0_kiapi_ioniq5_vehicle" description="vehicle model name"/>
   <arg name="sensor_model" default="carla_v0_10_0_kiapi_ioniq5_sensor_kit" description="sensor model name"/>
   <arg name="vehicle_id" default="$(env VEHICLE_ID default)" description="vehicle specific ID"/>
   <arg name="data_path" default="$(env HOME)/autoware_data/ml_models" description="packages data and artifacts directory path"/>
-  <arg name="localization_mode" default="ground_truth" description="ndt: Autoware localization (needs pointcloud map), ground_truth: use /carla/ego_vehicle/odometry"/>
+  <arg name="localization_mode" default="ground_truth" description="ground_truth: /carla/ego_vehicle/odometry | ndt | yabloc"/>
+  <arg name="pose_source" default="yabloc" description="pose estimator when localization_mode:=ndt (forced to yabloc when localization_mode:=yabloc)"/>
+  <arg name="twist_source" default="gyro_odom" description="twist estimator: gyro_odom, eagleye"/>
+  <!-- YabLoc uses CARLA bridge camera directly (not sensing traffic_light relay) -->
+  <arg name="yabloc_src_image" default="/carla/ego_vehicle/rgb_front/image" description="YabLoc image stem; actual sub is stem/compressed"/>
+  <arg name="yabloc_src_info" default="/carla/ego_vehicle/rgb_front/camera_info" description="YabLoc camera_info from bridge"/>
   <!-- Read by <sensor_model>_launch/sensing.launch.xml through the inherited launch configuration -->
   <arg name="carla_network" default="wifi" description="bridge config: wifi (wifi_ioniq5.yaml) | wired (wired_ioniq5.yaml)"/>
   <!-- CARLA-only lat/lon params under config/control/trajectory_follower/carla/ (keeps vehicle_id for sensors) -->
@@ -51,11 +57,13 @@
 
   <!-- Read by <vehicle_model>_launch/vehicle_interface.launch.xml through the inherited launch configuration -->
   <let name="carla_ground_truth_localization" value="$(eval &quot;'$(var localization_mode)' == 'ground_truth'&quot;)"/>
+  <let name="use_yabloc_localization" value="$(eval &quot;'$(var localization_mode)' == 'yabloc'&quot;)"/>
+  <let name="resolved_pose_source" value="yabloc" if="$(var use_yabloc_localization)"/>
+  <let name="resolved_pose_source" value="$(var pose_source)" unless="$(var use_yabloc_localization)"/>
   <let name="carla_diagnostic_graph" value="autoware-carla-ground-truth.yaml" if="$(var carla_ground_truth_localization)"/>
   <let name="carla_diagnostic_graph" value="autoware-main.yaml" unless="$(var carla_ground_truth_localization)"/>
-  <!-- Read by <sensor_model>_launch/sensing.launch.xml. Off: the bridge cannot parse the KIAPI georeference,
-       so CARLA lat/lon does not match the map projector -->
-  <let name="launch_gnss" value="false"/>
+  <!-- Read by <sensor_model>_launch/sensing.launch.xml. On with kiapi_260107_carla (CARLA-aligned projector). -->
+  <let name="launch_gnss" value="true"/>
   <let name="use_pointcloud_map" value="false"/>
 
 
@@ -74,10 +82,17 @@
       <arg name="launch_vehicle" value="$(var vehicle)"/>
       <arg name="launch_map" value="$(var map)"/>
       <arg name="launch_sensing" value="$(var sensing)"/>
-      <arg name="launch_localization" value="$(eval &quot;'$(var localization_mode)' == 'ndt'&quot;)"/>
+      <arg name="launch_localization" value="$(eval &quot;'$(var localization_mode)' in ['ndt', 'yabloc']&quot;)"/>
       <arg name="launch_perception" value="$(var perception)"/>
       <arg name="launch_planning" value="$(var planning)"/>
       <arg name="launch_control" value="$(var control)"/>
+      <!-- Localization -->
+      <arg name="pose_source" value="$(var resolved_pose_source)"/>
+      <arg name="twist_source" value="$(var twist_source)"/>
+      <arg name="gnss_enabled" value="true"/>
+      <arg name="yabloc_src_image" value="$(var yabloc_src_image)"/>
+      <arg name="yabloc_src_info" value="$(var yabloc_src_info)"/>
+      <arg name="undistort_param_path" value="$(find-pkg-share autoware_launch)/config/localization/yabloc/undistort_carla.param.yaml"/>
       <!-- Global parameters -->
       <arg name="use_sim_time" value="true"/>
       <!-- Skips the GPS-only localization -->

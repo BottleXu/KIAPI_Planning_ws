@@ -24,6 +24,13 @@
   <arg name="launch_planning" default="true" description="launch planning"/>
   <arg name="launch_control" default="true" description="launch control"/>
   <arg name="launch_api" default="true" description="launch api"/>
+  <!-- Localization -->
+  <arg name="pose_source" default="ndt" description="select pose_estimator: ndt, yabloc, eagleye"/>
+  <arg name="twist_source" default="gyro_odom" description="select twist_estimator: gyro_odom, eagleye"/>
+  <arg name="gnss_enabled" default="true" description="gnss availability for initial position estimation"/>
+  <arg name="yabloc_src_image" default="/sensing/camera/traffic_light/image_raw" description="YabLoc image topic stem (subscribes stem and stem/compressed)"/>
+  <arg name="yabloc_src_info" default="/sensing/camera/traffic_light/camera_info" description="YabLoc camera_info topic"/>
+  <arg name="undistort_param_path" default="$(find-pkg-share autoware_launch)/config/localization/yabloc/undistort.param.yaml" description="YabLoc undistort param file"/>
   <!-- Global parameters -->
   <arg name="use_sim_time" default="false" description="use_sim_time"/>
   <!-- Vehicle -->
@@ -113,7 +120,14 @@
 
   <!-- Localization -->
   <group if="$(var launch_localization)">
-    <include file="$(find-pkg-share autoware_launch)/launch/components/tier4_localization_component.launch.xml"/>
+    <include file="$(find-pkg-share autoware_launch)/launch/components/tier4_localization_component.launch.xml">
+      <arg name="pose_source" value="$(var pose_source)"/>
+      <arg name="twist_source" value="$(var twist_source)"/>
+      <arg name="gnss_enabled" value="$(var gnss_enabled)"/>
+      <arg name="yabloc_src_image" value="$(var yabloc_src_image)"/>
+      <arg name="yabloc_src_info" value="$(var yabloc_src_info)"/>
+      <arg name="undistort_param_path" value="$(var undistort_param_path)"/>
+    </include>
   </group>
 
   <!-- GPS ONLY Localization, launch_localization == false -->
