@@ -68,8 +68,7 @@ TEST(TestLoadInfoFromYaml, LoadLocalCartesianUtm)
   EXPECT_EQ(msg.vertical_datum, "WGS84");
   EXPECT_DOUBLE_EQ(msg.map_origin.latitude, 35.6762);
   EXPECT_DOUBLE_EQ(msg.map_origin.longitude, 139.6503);
-  // Altitude is always forced to 0.0 regardless of the YAML value.
-  EXPECT_DOUBLE_EQ(msg.map_origin.altitude, 0.0);
+  EXPECT_DOUBLE_EQ(msg.map_origin.altitude, 123.45);
   EXPECT_FLOAT_EQ(msg.scale_factor, 0.9996F);
 }
 

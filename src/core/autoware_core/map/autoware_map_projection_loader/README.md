@@ -71,6 +71,7 @@ vertical_datum: WGS84
 map_origin:
   latitude: 35.6762 # [deg]
   longitude: 139.6503 # [deg]
+  altitude: 0.0 # [m] optional; used for GNSS height projection (defaults to 0.0)
 ```
 
 Note that even if you input scale_factor, it will be overwritten to 0.9996.

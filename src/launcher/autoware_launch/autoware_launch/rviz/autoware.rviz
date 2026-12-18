@@ -9,12 +9,16 @@ Panels:
         - /Sensing1/LiDAR1/ConcatenatePointCloud1/Autocompute Value Bounds1
         - /Perception1
         - /Perception1/ObjectRecognition1
+        - /Camera1
+        - /Image1
+        - /Axes1
       Splitter Ratio: 0.557669460773468
-    Tree Height: 239
+    Tree Height: 909
   - Class: rviz_common/Selection
     Name: Selection
   - Class: rviz_common/Tool Properties
-    Expanded: ~
+    Expanded:
+      - /2D Pose Estimate1
     Name: Tool Properties
     Splitter Ratio: 0.5886790156364441
   - Class: rviz_common/Views
@@ -113,6 +117,54 @@ Visualization Manager:
                   Show Axes: false
                   Show Trail: false
                 imu_link:
+                  Alpha: 1
+                  Show Axes: false
+                  Show Trail: false
+                rgb_cross_left_link:
+                  Alpha: 1
+                  Show Axes: false
+                  Show Trail: false
+                rgb_cross_left_link_optical:
+                  Alpha: 1
+                  Show Axes: false
+                  Show Trail: false
+                rgb_cross_right_link:
+                  Alpha: 1
+                  Show Axes: false
+                  Show Trail: false
+                rgb_cross_right_link_optical:
+                  Alpha: 1
+                  Show Axes: false
+                  Show Trail: false
+                rgb_front_tele_link:
+                  Alpha: 1
+                  Show Axes: false
+                  Show Trail: false
+                rgb_front_tele_link_optical:
+                  Alpha: 1
+                  Show Axes: false
+                  Show Trail: false
+                rgb_front_wide_link:
+                  Alpha: 1
+                  Show Axes: false
+                  Show Trail: false
+                rgb_front_wide_link_optical:
+                  Alpha: 1
+                  Show Axes: false
+                  Show Trail: false
+                rgb_rear_left_link:
+                  Alpha: 1
+                  Show Axes: false
+                  Show Trail: false
+                rgb_rear_left_link_optical:
+                  Alpha: 1
+                  Show Axes: false
+                  Show Trail: false
+                rgb_rear_right_link:
+                  Alpha: 1
+                  Show Axes: false
+                  Show Trail: false
+                rgb_rear_right_link_optical:
                   Alpha: 1
                   Show Axes: false
                   Show Trail: false
@@ -217,7 +269,7 @@ Visualization Manager:
           Enabled: true
           Name: SHP_a1_node
           Namespaces:
-            a1_node: true
+            {}
           Topic:
             Depth: 5
             Durability Policy: Volatile
@@ -229,7 +281,7 @@ Visualization Manager:
           Enabled: true
           Name: SHP_a2_link
           Namespaces:
-            a2_link: true
+            {}
           Topic:
             Depth: 5
             Durability Policy: Volatile
@@ -241,7 +293,7 @@ Visualization Manager:
           Enabled: true
           Name: SHP_a5_parkinglot
           Namespaces:
-            a5_parkinglot: true
+            {}
           Topic:
             Depth: 5
             Durability Policy: Volatile
@@ -265,7 +317,7 @@ Visualization Manager:
           Enabled: true
           Name: SHP_b2_surfacelinemark
           Namespaces:
-            b2_surfacelinemark: true
+            {}
           Topic:
             Depth: 5
             Durability Policy: Volatile
@@ -277,7 +329,7 @@ Visualization Manager:
           Enabled: true
           Name: SHP_b3_surfacemark
           Namespaces:
-            b3_surfacemark: true
+            {}
           Topic:
             Depth: 5
             Durability Policy: Volatile
@@ -289,7 +341,7 @@ Visualization Manager:
           Enabled: true
           Name: SHP_c1_trafficlight
           Namespaces:
-            c1_trafficlight: true
+            {}
           Topic:
             Depth: 5
             Durability Policy: Volatile
@@ -301,7 +353,7 @@ Visualization Manager:
           Enabled: true
           Name: SHP_c3_vehicleprotectionsafety
           Namespaces:
-            c3_vehicleprotectionsafety: true
+            {}
           Topic:
             Depth: 5
             Durability Policy: Volatile
@@ -313,7 +365,7 @@ Visualization Manager:
           Enabled: true
           Name: SHP_c4_speedbump
           Namespaces:
-            c4_speedbump: true
+            {}
           Topic:
             Depth: 5
             Durability Policy: Volatile
@@ -325,7 +377,7 @@ Visualization Manager:
           Enabled: true
           Name: SHP_c6_postpoint
           Namespaces:
-            c6_postpoint: true
+            {}
           Topic:
             Depth: 5
             Durability Policy: Volatile
@@ -766,11 +818,7 @@ Visualization Manager:
                   Line Width: 0.029999999329447746
                   Name: TrackedObjects
                   Namespaces:
-                    label: true
-                    position covariance: true
-                    shape: true
-                    twist: true
-                    uuid: true
+                    {}
                   Path:
                     Path Confidence: true
                     Path Footprint: false
@@ -955,7 +1003,12 @@ Visualization Manager:
               Enabled: true
               Name: RouteArea
               Namespaces:
-                {}
+                end_lanelets: true
+                goal_lanelets: true
+                lane_start_bound: true
+                left_lane_bound: true
+                right_lane_bound: true
+                route_lanelets: true
               Topic:
                 Depth: 5
                 Durability Policy: Transient Local
@@ -1935,7 +1988,8 @@ Visualization Manager:
                           Enabled: true
                           Name: PlanningFactor(LaneChangeRight)
                           Namespaces:
-                            {}
+                            stop_factor_text: true
+                            stop_virtual_wall: true
                           Show Safety Factors: false
                           Topic:
                             Depth: 5
@@ -2574,7 +2628,10 @@ Visualization Manager:
               Enabled: true
               Name: DiffusionPlannerRouteMarker
               Namespaces:
-                {}
+                lane: true
+                lane_lb: true
+                lane_rb: true
+                sphere: true
               Topic:
                 Depth: 5
                 Durability Policy: Volatile
@@ -2586,7 +2643,8 @@ Visualization Manager:
               Enabled: true
               Name: PlanningFactor(DiffusionPlanner)
               Namespaces:
-                {}
+                stop_factor_text: true
+                stop_virtual_wall: true
               Show Safety Factors: false
               Topic:
                 Depth: 5
@@ -2610,7 +2668,15 @@ Visualization Manager:
               Line Width: 0.10000000149011612
               Name: PredictedObjects
               Namespaces:
-                {}
+                acceleration: true
+                label: true
+                path: true
+                path confidence: true
+                position covariance: true
+                shape: true
+                twist: true
+                uuid: true
+                velocity: true
               Path:
                 Path Confidence: true
                 Path Footprint: false
@@ -2945,6 +3011,8 @@ Visualization Manager:
                 Value: /sensing/camera/camera6/image_raw
               Value: true
               Visibility:
+                "": true
+                Camera: true
                 Control:
                   Debug/AEB: true
                   Debug/MPC: true
@@ -2960,43 +3028,15 @@ Visualization Manager:
                 Debug:
                   Control: true
                   Localization:
-                    EKFPoseHistory: true
-                    NDT pointclouds: true
-                    NDTLoadedPCDMap: true
-                    NDTPoseHistory: true
+                    "": true
                     Value: true
                   Map: true
                   Perception:
-                    CameraLidarFusion(purple): true
-                    Centerpoint(red1): true
-                    CenterpointROIFusion(red2): true
-                    CenterpointValidator(red3): true
-                    Detection(yellow): true
-                    DetectionByTracker(orange): true
-                    PointPainting(light_green1): true
-                    PointPaintingROIFusion(light_green2): true
-                    PointPaintingValidator(light_green3): true
-                    Prediction(light_blue): true
-                    RadarFarObjects(white): true
-                    Tracking(green): true
+                    "": true
                     Value: true
                   Planning:
-                    Objects Of Interest:
-                      AvoidanceByLCLeft: true
-                      AvoidanceByLCRight: true
-                      AvoidanceLeft: true
-                      AvoidanceRight: true
-                      BlindSpot: true
-                      Crosswalk: true
-                      DetectionArea: true
-                      GoalPlanner: true
-                      Intersection: true
-                      LaneChangeLeft: true
-                      LaneChangeRight: true
-                      NoStoppingArea: true
-                      ObstacleCruise: true
-                      StartPlanner: true
-                      TrafficLight: true
+                    "":
+                      "": true
                       Value: true
                     Value: true
                   Sensing:
@@ -4208,6 +4248,290 @@ Visualization Manager:
           Name: Control
       Enabled: false
       Name: Debug
+    - Class: rviz_default_plugins/Camera
+      Enabled: true
+      Far Plane Distance: 100
+      Image Rendering: background and overlay
+      Name: Camera
+      Overlay Alpha: 0.5
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /carla/ego_vehicle/rgb_chase/image/compressed
+      Value: true
+      Visibility:
+        Axes: true
+        Control:
+          Debug/AEB: true
+          Debug/MPC: true
+          Debug/PurePursuit: true
+          Predicted Trajectory: true
+          Resampled Reference Trajectory: true
+          Stop Reason: true
+          Value: true
+          VirtualWall:
+            Value: true
+            VirtualWall (AEB): true
+            VirtualWall (velocity control): true
+        Debug:
+          Control: true
+          Localization:
+            EKFPoseHistory: true
+            NDT pointclouds: true
+            NDTLoadedPCDMap: true
+            NDTPoseHistory: true
+            Value: true
+          Map: true
+          Perception:
+            CameraLidarFusion(purple): true
+            Centerpoint(red1): true
+            CenterpointROIFusion(red2): true
+            CenterpointValidator(red3): true
+            Detection(yellow): true
+            DetectionByTracker(orange): true
+            PointPainting(light_green1): true
+            PointPaintingROIFusion(light_green2): true
+            PointPaintingValidator(light_green3): true
+            Prediction(light_blue): true
+            RadarFarObjects(white): true
+            Tracking(green): true
+            Value: true
+          Planning:
+            Objects Of Interest:
+              AvoidanceByLCLeft: true
+              AvoidanceByLCRight: true
+              AvoidanceLeft: true
+              AvoidanceRight: true
+              BlindSpot: true
+              Crosswalk: true
+              DetectionArea: true
+              GoalPlanner: true
+              Intersection: true
+              LaneChangeLeft: true
+              LaneChangeRight: true
+              NoStoppingArea: true
+              ObstacleCruise: true
+              StartPlanner: true
+              TrafficLight: true
+              Value: true
+            Value: true
+          Sensing:
+            ConcatenatePointCloud: true
+            PointcloudOnCamera: true
+            RadarRawObjects(white): true
+            Value: true
+          Value: true
+        Image: true
+        Localization:
+          EKF:
+            PoseHistory: true
+            Value: true
+          NDT:
+            Aligned: true
+            Initial: true
+            MonteCarloInitialPose: true
+            PoseHistory: true
+            PoseWithCovAligned: true
+            PoseWithCovInitial: true
+            Value: true
+          Value: true
+        Map:
+          Lanelet2VectorMap: true
+          PointCloudMap: true
+          SHP_a1_node: true
+          SHP_a2_link: true
+          SHP_a5_parkinglot: true
+          SHP_b1_safetysign: true
+          SHP_b2_surfacelinemark: true
+          SHP_b3_surfacemark: true
+          SHP_c1_trafficlight: true
+          SHP_c3_vehicleprotectionsafety: true
+          SHP_c4_speedbump: true
+          SHP_c6_postpoint: true
+          Value: true
+        Perception:
+          ObjectRecognition:
+            Detection:
+              DetectedObjects: true
+              Value: true
+            Prediction:
+              Maneuver: true
+              PredictedObjects: true
+              Value: true
+            Tracking:
+              TrackedObjects: true
+              Value: true
+            Value: true
+          OccupancyGrid:
+            Map: true
+            Value: true
+          Segmentation:
+            NoGroundPointCloud: true
+            Value: true
+          TrafficLight:
+            MapBasedDetectionResult: true
+            RecognitionResultOnImage: true
+            Value: true
+          Value: true
+        Planning:
+          Diagnostic:
+            PlanningErrorMarker: true
+            PlanningValidator:
+              DebugMarker: true
+              Output: true
+              PlanningFactor:
+                PlanningFactor(IntersectionCollisionChecker): true
+                PlanningFactor(RearCollisionChecker): true
+                Value: true
+              Value: true
+              VirtualWall: true
+            Value: true
+          MissionPlanning:
+            GoalPose: true
+            MissionDetailsDisplay: true
+            RouteArea: true
+            Value: true
+          NeuralNetworkBasedPlanner:
+            DiffusionPlannerRouteMarker: true
+            PlanningFactor(DiffusionPlanner): true
+            PredictedObjects: true
+            Value: true
+          ScenarioPlanning:
+            LaneDriving:
+              BehaviorPlanning:
+                Bound: true
+                Path:
+                  (old)PathChangeCandidate_LaneChange: true
+                  Path: true
+                  PathChangeCandidate_Avoidance: true
+                  PathChangeCandidate_AvoidanceByLC: true
+                  PathChangeCandidate_ExternalRequestLaneChangeLeft: true
+                  PathChangeCandidate_ExternalRequestLaneChangeRight: true
+                  PathChangeCandidate_GoalPlanner: true
+                  PathChangeCandidate_LaneChangeLeft: true
+                  PathChangeCandidate_LaneChangeRight: true
+                  PathChangeCandidate_StartPlanner: true
+                  PathReference_Avoidance: true
+                  PathReference_AvoidanceByLC: true
+                  PathReference_GoalPlanner: true
+                  PathReference_LaneChangeLeft: true
+                  PathReference_LaneChangeRight: true
+                  PathReference_StartPlanner: true
+                  Value: true
+                PlanningFactor:
+                  PlanningFactor(AvoidanceByLC): true
+                  PlanningFactor(BehaviorPathPlanner): true
+                  PlanningFactor(BidirectionalTraffic): true
+                  PlanningFactor(BlindSpot): true
+                  PlanningFactor(Crosswalk): true
+                  PlanningFactor(DetectionArea): true
+                  PlanningFactor(DynamicObstacleAvoidance): true
+                  PlanningFactor(ExtLaneChangeLeft): true
+                  PlanningFactor(ExtLaneChangeRight): true
+                  PlanningFactor(GoalPlanner): true
+                  PlanningFactor(Intersection): true
+                  PlanningFactor(IntersectionOcclusion): true
+                  PlanningFactor(LaneChangeLeft): true
+                  PlanningFactor(LaneChangeRight): true
+                  PlanningFactor(MergeFromPrivateArea): true
+                  PlanningFactor(NoDrivableLane): true
+                  PlanningFactor(NoStoppingArea): true
+                  PlanningFactor(OcclusionSpot): true
+                  PlanningFactor(SideShift): true
+                  PlanningFactor(SpeedBump): true
+                  PlanningFactor(StartPlanner): true
+                  PlanningFactor(StaticObstacleAvoidance): true
+                  PlanningFactor(StopLine): true
+                  PlanningFactor(TrafficLight): true
+                  PlanningFactor(VirtualTrafficLight): true
+                  PlanningFactor(Walkway): true
+                  Value: true
+                Value: true
+              MotionPlanning:
+                PlanningFactor:
+                  PlanningFactor(DynamicObstacleStop): true
+                  PlanningFactor(ObstacleCruise): true
+                  PlanningFactor(ObstacleSlowDown): true
+                  PlanningFactor(ObstacleStop): true
+                  PlanningFactor(OutOfLane): true
+                  PlanningFactor(RoadUserStop): true
+                  PlanningFactor(RunOut): true
+                  PlanningFactor(SurroundObstacle): true
+                  Value: true
+                Trajectory: true
+                Value: true
+                VirtualWall:
+                  Value: true
+                  VirtualWall (BoundaryDeparturePrevention): true
+                  VirtualWall (MotionVelocitySmoother): true
+                  VirtualWall (ObstacleVelocityLimiter): true
+              Value: true
+            ModifiedGoal: true
+            Parking:
+              Costmap: true
+              PartialPoseArray: true
+              PoseArray: true
+              Value: true
+            ScenarioTrajectory: true
+            Value: true
+          Value: true
+        Sensing:
+          GNSS:
+            PoseWithCovariance: true
+            Value: true
+          LiDAR:
+            ConcatenatePointCloud: true
+            MeasurementRange: true
+            Value: true
+          Value: true
+        System:
+          Grid: true
+          TF: true
+          Value: true
+          Vehicle:
+            PolarGridDisplay: true
+            SignalDisplay: true
+            Value: true
+            VehicleModel: true
+        Value: true
+      Zoom Factor: 1
+    - Class: rviz_default_plugins/Image
+      Enabled: true
+      Max Value: 1
+      Median window: 5
+      Min Value: 0
+      Name: Image
+      Normalize Range: true
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /localization/pose_estimator/yabloc/image_processing/lanelet2_overlay_image
+      Value: true
+    - Class: rviz_default_plugins/Image
+      Enabled: true
+      Max Value: 1
+      Median window: 5
+      Min Value: 0
+      Name: Image
+      Normalize Range: true
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /localization/pose_estimator/yabloc/image_processing/image_with_colored_line_segments
+      Value: true
+    - Class: rviz_default_plugins/Axes
+      Enabled: true
+      Length: 2
+      Name: Axes
+      Radius: 0.5
+      Reference Frame: ego_vehicle/gnss
+      Value: true
   Enabled: true
   Global Options:
     Background Color: 15; 20; 23
@@ -4360,15 +4684,19 @@ Visualization Manager:
         X: 0
         Y: 0
 Window Geometry:
+  Camera:
+    collapsed: false
   CameraYoloPanel:
     collapsed: false
   ControlPanel:
     collapsed: false
   Displays:
-    collapsed: true
-  Height: 1043
+    collapsed: false
+  Height: 1376
   Hide Left Dock: false
-  Hide Right Dock: true
+  Hide Right Dock: false
+  Image:
+    collapsed: false
   KIAPI_DateTimePanel:
     collapsed: false
   KIAPI_StatePanel:
@@ -4381,7 +4709,7 @@ Window Geometry:
     collapsed: false
   PointcloudOnCamera:
     collapsed: false
-  QMainWindow State: 000000ff00000000fd0000000400000000000001ee000003b0fc0200000017fb0000001200530065006c0065006300740069006f006e00000001e10000009b0000005500fffffffb000000120056006900650077007300200054006f006f02000001df000002110000018500000122fb000000200054006f006f006c002000500072006f0070006500720074006900650073003203000002880000011d000002210000017afb00000024004100750074006f00770061007200650053007400610074006500500061006e0065006c0100000042000002e30000000000000000fb0000002000730065006c0065006300740069006f006e00200062007500660066006500720200000138000000aa0000023a00000294fb00000014005700690064006500530074006500720065006f02000000e6000000d2000003ee0000030bfb0000000c004b0069006e0065006300740200000186000001060000030c00000261fb0000000c00430061006d0065007200610100000682000000eb0000000000000000fb0000000a0049006d0061006700650100000505000002680000000000000000fb0000002c0049006e0069007400690061006c0050006f007300650042007500740074006f006e00500061006e0065006c000000068f000000de0000000000000000fb0000002c0049006e0069007400690061006c0050006f007300650042007500740074006f006e00500061006e0065006c000000068f000000de0000000000000000fb00000030005200650063006f0067006e006900740069006f006e0052006500730075006c0074004f006e0049006d00610067006500000002de000000f90000003100fffffffb0000002a004100750074006f0077006100720065004400610074006500540069006d006500500061006e0065006c0000000332000000720000000000000000fb000000240050006f0069006e00740063006c006f00750064004f006e00430061006d006500720061000000039d000000560000003100fffffffb00000012005400650078007400500061006e0065006c0100000334000000a30000000000000000fb00000026004b0049004100500049005f004400610074006500540069006d006500500061006e0065006c0000000042000000500000004900fffffffb00000020004b0049004100500049005f0053007400610074006500500061006e0065006c0100000042000001350000006700fffffffb0000001e004b0049004100500049005f005400650078007400500061006e0065006c0000000375000000620000004200fffffffb000000180043006f006e00740072006f006c00500061006e0065006c0100000186000000990000008600fffffffb0000001e00430061006d0065007200610059006f006c006f00500061006e0065006c010000022e000000b40000009d00fffffffb000000280050006c0061006e006e0065007200530065006c006500630074006f007200500061006e0065006c01000002f1000000720000006400fffffffb00000026004d0061006e00750061006c004c0061006e006500530065006c0065006300740069006f006e00000003220000004f0000004d00fffffffb000000220052006f0075007400650043006f006e00740072006f006c00500061006e0065006c0100000372000000800000006f00ffffff00000001000001d4000003b0fc0200000004fb000000100044006900730070006c006100790073000000004200000143000000d200fffffffc000001940000025e0000000000fffffffaffffffff0100000002fb0000000a0056006900650077007300000005d5000001ab000001d400fffffffb0000001e0054006f006f006c002000500072006f00700065007200740069006500730000000000ffffffff0000009c00fffffffb0000001e0054006f006f006c002000500072006f00700065007200740069006500730100000041000000780000000000000000fb0000001200530065006c0065006300740069006f006e010000025a000000b200000000000000000000000200000e7a0000005afc0100000001fb0000000a00560069006500770073030000004e00000080000002e1000001970000000300000e7a0000005afc0100000002fb0000000800540069006d0065010000000000000e7a0000000000000000fb0000000800540069006d0065010000000000000450000000000000000000000583000003b000000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
+  QMainWindow State: 000000ff00000000fd0000000400000000000001ee00000506fc020000001afb0000001200530065006c0065006300740069006f006e00000001e10000009b0000005c00fffffffb000000120056006900650077007300200054006f006f02000001df000002110000018500000122fb000000200054006f006f006c002000500072006f0070006500720074006900650073003203000002880000011d000002210000017afb00000024004100750074006f00770061007200650053007400610074006500500061006e0065006c0100000042000002e30000000000000000fb0000002000730065006c0065006300740069006f006e00200062007500660066006500720200000138000000aa0000023a00000294fb00000014005700690064006500530074006500720065006f02000000e6000000d2000003ee0000030bfb0000000c004b0069006e0065006300740200000186000001060000030c00000261fb0000000c00430061006d006500720061030000039f0000010800000319000001d6fb0000000a0049006d0061006700650100000505000002680000000000000000fb0000002c0049006e0069007400690061006c0050006f007300650042007500740074006f006e00500061006e0065006c000000068f000000de0000000000000000fb0000002c0049006e0069007400690061006c0050006f007300650042007500740074006f006e00500061006e0065006c000000068f000000de0000000000000000fb00000030005200650063006f0067006e006900740069006f006e0052006500730075006c0074004f006e0049006d00610067006500000002de000000f90000002800fffffffb0000002a004100750074006f0077006100720065004400610074006500540069006d006500500061006e0065006c0000000332000000720000000000000000fb000000240050006f0069006e00740063006c006f00750064004f006e00430061006d006500720061000000039d000000560000002800fffffffb00000012005400650078007400500061006e0065006c0100000334000000a30000000000000000fb00000026004b0049004100500049005f004400610074006500540069006d006500500061006e0065006c0000000042000000500000004100fffffffb00000020004b0049004100500049005f0053007400610074006500500061006e0065006c010000003d000002d30000006e00fffffffb0000001e004b0049004100500049005f005400650078007400500061006e0065006c0000000375000000620000003900fffffffb000000180043006f006e00740072006f006c00500061006e0065006c0100000316000000900000007700fffffffb0000001e00430061006d0065007200610059006f006c006f00500061006e0065006c01000003ac000000ac0000008e00fffffffb000000280050006c0061006e006e0065007200530065006c006500630074006f007200500061006e0065006c010000045e0000006b0000005800fffffffb00000026004d0061006e00750061006c004c0061006e006500530065006c0065006300740069006f006e00000003220000004f0000004100fffffffb000000220052006f0075007400650043006f006e00740072006f006c00500061006e0065006c01000004cf000000740000006000fffffffb0000000c00430061006d0065007200610300000323000001af00000433000002f3fb0000000a0049006d006100670065030000061f0000044d000001de00000126fb0000000a0049006d006100670065030000027600000427000001fb0000012e00000001000001d400000506fc0200000004fb000000100044006900730070006c006100790073010000003d000003ca000000c900fffffffc0000040d00000136000000c10100001cfa000000010100000002fb0000000a0056006900650077007301000005d5000001ab0000010000fffffffb0000001e0054006f006f006c002000500072006f00700065007200740069006500730100000000ffffffff0000009300fffffffb0000001e0054006f006f006c002000500072006f00700065007200740069006500730100000041000000780000000000000000fb0000001200530065006c0065006300740069006f006e010000025a000000b200000000000000000000000200000e7a0000005afc0100000001fb0000000a00560069006500770073030000004e00000080000002e1000001970000000300000e7a0000005afc0100000002fb0000000800540069006d0065010000000000000e7a0000000000000000fb0000000800540069006d00650100000000000004500000000000000000000005ec0000050600000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
   RecognitionResultOnImage:
     collapsed: false
   RouteControlPanel:
@@ -4389,9 +4717,9 @@ Window Geometry:
   Selection:
     collapsed: false
   Tool Properties:
-    collapsed: true
+    collapsed: false
   Views:
-    collapsed: true
-  Width: 1920
-  X: 2560
-  Y: 0
+    collapsed: false
+  Width: 2490
+  X: 70
+  Y: 27

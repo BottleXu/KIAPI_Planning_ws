@@ -44,7 +44,10 @@ autoware_map_msgs::msg::MapProjectorInfo load_info_from_yaml(const std::string &
     msg.vertical_datum = data["vertical_datum"].as<std::string>();
     msg.map_origin.latitude = data["map_origin"]["latitude"].as<double>();
     msg.map_origin.longitude = data["map_origin"]["longitude"].as<double>();
-    msg.map_origin.altitude = 0.0;
+    // Use yaml altitude when present (e.g. CARLA / georeferenced maps). Default 0.0 if omitted.
+    msg.map_origin.altitude = data["map_origin"]["altitude"]
+                                ? data["map_origin"]["altitude"].as<double>()
+                                : 0.0;
 
   } else if (msg.projector_type == autoware_map_msgs::msg::MapProjectorInfo::LOCAL) {
     ;  // do nothing

@@ -6,15 +6,15 @@
   <!-- Essential parameters -->
   <!-- kiapi_260107_carla map_projector origin matches the CARLA map origin (enables GNSS).
        ./map_data uses the real-vehicle KIAPI origin and does not line up with CARLA lat/lon. -->
-  <arg name="map_path" default="$(env HOME)/autoware_resource/map/kiapi_260107_extended" description="point cloud and lanelet2 map directory path"/>
-  <!-- <arg name="map_path" default="$(env HOME)/autoware_resource/map/kiapi_260107" description="point cloud and lanelet2 map directory path"/> -->
+  <!-- <arg name="map_path" default="$(env HOME)/autoware_resource/map/kiapi_260107_extended" description="point cloud and lanelet2 map directory path"/> -->
+  <arg name="map_path" default="$(env HOME)/autoware_resource/map/kiapi_260107" description="point cloud and lanelet2 map directory path"/>
   <!-- <arg name="map_path" default="./map_data" description="point cloud and lanelet2 map directory path"/> -->
   <!-- <arg name="map_path" default="$(env HOME)/autoware_resource/map/kiapi_260107_extended" description="point cloud and lanelet2 map directory path"/> -->
   <arg name="vehicle_model" default="carla_v0_10_0_kiapi_ioniq5_vehicle" description="vehicle model name"/>
   <arg name="sensor_model" default="carla_v0_10_0_kiapi_ioniq5_sensor_kit" description="sensor model name"/>
   <arg name="vehicle_id" default="$(env VEHICLE_ID default)" description="vehicle specific ID"/>
   <arg name="data_path" default="$(env HOME)/autoware_data/ml_models" description="packages data and artifacts directory path"/>
-  <arg name="localization_mode" default="ground_truth" description="ground_truth: /carla/ego_vehicle/odometry | ndt | yabloc"/>
+  <arg name="localization_mode" default="yabloc" description="ground_truth: /carla/ego_vehicle/odometry | ndt | yabloc"/>
   <arg name="pose_source" default="yabloc" description="pose estimator when localization_mode:=ndt (forced to yabloc when localization_mode:=yabloc)"/>
   <arg name="twist_source" default="gyro_odom" description="twist estimator: gyro_odom, eagleye"/>
   <!-- YabLoc uses CARLA bridge camera directly (not sensing traffic_light relay) -->

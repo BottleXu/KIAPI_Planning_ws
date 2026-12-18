@@ -139,6 +139,9 @@ class TestLoadUTMFromYaml(unittest.TestCase):
         self.assertEqual(
             self.received_message.map_origin.longitude, yaml_data["map_origin"]["longitude"]
         )
+        self.assertEqual(
+            self.received_message.map_origin.altitude, yaml_data["map_origin"]["altitude"]
+        )
 
         self.test_node.destroy_subscription(subscription)
 
